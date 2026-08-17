@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title description">
+  <title id="title">WebOne Mock Site architecture</title>
+  <desc id="description">WebOne Mock Site 由 Go 标准库 HTTP 服务、内嵌模板和浏览器脚本组成，为 URL 发现、静态与动态采集、登录签名、指纹检测和限速反馈提供可重复测试场景。</desc>
+
+  <defs>
+    <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L9,4.5 L0,9 Z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L9,4.5 L0,9 Z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-orange" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L9,4.5 L0,9 Z" fill="#F59E0B"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L9,4.5 L0,9 Z" fill="#12B76A"/>
+    </marker>
+    <marker id="arrow-gray" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L9,4.5 L0,9 Z" fill="#98A2B3"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1120" rx="28" fill="#F7F8FA"/>
+
+  <g font-family="Inter, Noto Sans SC, Arial, sans-serif">
+    <text x="56" y="54" fill="#101828" font-size="28" font-weight="750">WebOne Mock Site 架构</text>
+    <text x="56" y="82" fill="#667085" font-size="13">一个可控目标站，稳定复现 URL 发现、浏览器行为、身份材料与限速反馈，不模拟真实站点风控</text>
+
+    <g transform="translate(1098 46)">
+      <circle cx="0" cy="0" r="5" fill="#2563EB"/>
+      <text x="14" y="4" fill="#475467" font-size="11">HTTP / URL 数据流</text>
+      <circle cx="154" cy="0" r="5" fill="#7C3AED"/>
+      <text x="168" y="4" fill="#475467" font-size="11">浏览器执行 / 回调</text>
+      <circle cx="334" cy="0" r="5" fill="#F59E0B"/>
+      <text x="348" y="4" fill="#475467" font-size="11">可控失败信号</text>
+    </g>
+
+    <!-- Clients -->
+    <rect x="40" y="112" width="1520" height="190" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="144" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">TEST CLIENTS · 所有入口都只面向本地、Smoke 与 WebOne 采集链路</text>
+
+    <g>
+      <rect x="72" y="170" width="420" height="96" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <circle cx="108" cy="218" r="18" fill="#EFF4FF" stroke="#84ADFF"/>
+      <path d="M99 211 H117 M99 218 H117 M99 225 H112" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
+      <text x="140" y="198" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">SMOKE / DISCOVERY</text>
+      <text x="140" y="226" fill="#101828" font-size="17" font-weight="750">Frontier · Smoke Tool · Health Probe</text>
+      <text x="140" y="249" fill="#667085" font-size="10">Seed / Sitemap · URL 图扩展 · 启停与存活检查</text>
+    </g>
+
+    <g>
+      <rect x="590" y="170" width="420" height="96" rx="12" fill="#EFF4FF" stroke="#84ADFF" stroke-width="2"/>
+      <circle cx="626" cy="218" r="18" fill="#FFFFFF" stroke="#84ADFF"/>
+      <path d="M617 210 H635 V226 H617 Z M621 214 H631 M621 220 H628" fill="none" stroke="#2563EB" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="658" y="198" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">HTTP FETCH PATH</text>
+      <text x="658" y="226" fill="#101828" font-size="17" font-weight="750">aiohttp / Crawlee Fetcher</text>
+      <text x="658" y="249" fill="#667085" font-size="10">静态 HTML · 媒体 · 429 分类 · 链接抽取</text>
+    </g>
+
+    <g>
+      <rect x="1108" y="170" width="420" height="96" rx="12" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <rect x="1138" y="199" width="46" height="32" rx="4" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2"/>
+      <line x1="1149" y1="238" x2="1173" y2="238" stroke="#7C3AED" stroke-width="2" stroke-linecap="round"/>
+      <line x1="1161" y1="231" x2="1161" y2="238" stroke="#7C3AED" stroke-width="2"/>
+      <text x="1204" y="198" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">BROWSER RUNTIME</text>
+      <text x="1204" y="226" fill="#101828" font-size="17" font-weight="750">Playwright · Chrome · Firefox</text>
+      <text x="1204" y="249" fill="#6941C6" font-size="10">DOM 渲染 · Cookie · Web Crypto · 指纹画像</text>
+    </g>
+
+    <!-- Go service core -->
+    <rect x="40" y="326" width="1520" height="286" rx="18" fill="#EFF4FF" stroke="#D1E0FF"/>
+    <text x="64" y="358" fill="#2563EB" font-size="10" font-weight="800" letter-spacing="1.6">GO HTTP CORE · 单二进制、标准库路由、内嵌资源与进程内确定性状态</text>
+
+    <g>
+      <rect x="72" y="396" width="330" height="154" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="96" y="422" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">PROCESS ENTRY</text>
+      <text x="96" y="452" fill="#101828" font-size="17" font-weight="750">cmd/mock-site</text>
+      <text x="96" y="480" fill="#475467" font-size="10">环境变量 → server.Config</text>
+      <text x="96" y="502" fill="#667085" font-size="9">Addr · SignSecret · Cookie Name</text>
+      <text x="96" y="522" fill="#667085" font-size="9">Feed RPS / Burst · ReadHeaderTimeout</text>
+    </g>
+
+    <g>
+      <rect x="450" y="378" width="700" height="190" rx="14" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <circle cx="1106" cy="404" r="10" fill="#2563EB"/>
+      <text x="1106" y="408" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="800">15+</text>
+      <text x="800" y="408" text-anchor="middle" fill="#84ADFF" font-size="9" font-weight="800" letter-spacing="1.1">HTTP SERVER</text>
+      <text x="800" y="440" text-anchor="middle" fill="#FFFFFF" font-size="19" font-weight="750">http.Server + ServeMux + Handler Methods</text>
+      <text x="800" y="466" text-anchor="middle" fill="#D0D5DD" font-size="11">Method-aware routes · PathValue · HTML / JSON / XML response helpers</text>
+
+      <rect x="486" y="492" width="196" height="50" rx="10" fill="#344054" stroke="#475467"/>
+      <text x="584" y="513" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">withAccessLog</text>
+      <text x="584" y="531" text-anchor="middle" fill="#98A2B3" font-size="9">统一中间件入口</text>
+
+      <rect x="702" y="492" width="196" height="50" rx="10" fill="#344054" stroke="#475467"/>
+      <text x="800" y="513" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">writeJSON / writeXML</text>
+      <text x="800" y="531" text-anchor="middle" fill="#98A2B3" font-size="9">稳定响应格式</text>
+
+      <rect x="918" y="492" width="196" height="50" rx="10" fill="#344054" stroke="#475467"/>
+      <text x="1016" y="513" text-anchor="middle" fill="#FFFFFF" font-size="11" font-weight="700">pageData / render</text>
+      <text x="1016" y="531" text-anchor="middle" fill="#98A2B3" font-size="9">模板渲染边界</text>
+    </g>
+
+    <path d="M282 266 V318 H540 V374" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+    <text x="356" y="294" fill="#2563EB" font-size="9" font-weight="700">seed / sitemap / health</text>
+    <path d="M800 266 V374" fill="none" stroke="#2563EB" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+    <text x="814" y="294" fill="#2563EB" font-size="9" font-weight="700">HTTP crawl</text>
+    <path d="M1318 266 V318 H1060 V374" fill="none" stroke="#7C3AED" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#arrow-purple)"/>
+    <text x="1218" y="294" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="700">browser navigation + JS</text>
+
+    <g>
+      <rect x="1198" y="396" width="330" height="154" rx="12" fill="#FFFFFF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="1222" y="422" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">EMBEDDED ASSETS</text>
+      <text x="1222" y="452" fill="#101828" font-size="17" font-weight="750">go:embed FS</text>
+      <text x="1222" y="480" fill="#475467" font-size="10">templates/*.html · static/*</text>
+      <text x="1222" y="502" fill="#667085" font-size="9">html/template 启动期解析</text>
+      <text x="1222" y="522" fill="#667085" font-size="9">FileServer 提供 CSS / JavaScript</text>
+    </g>
+
+    <path d="M402 473 H450" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <path d="M1198 473 H1150" fill="none" stroke="#7C3AED" stroke-width="3" marker-end="url(#arrow-purple)"/>
+
+    <!-- Scenario matrix -->
+    <rect x="40" y="636" width="1520" height="438" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="668" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">SCENARIO MATRIX · 每类场景都有稳定路由、输入、输出与失败模式</text>
+
+    <path d="M800 568 V690" fill="none" stroke="#98A2B3" stroke-width="2.2"/>
+    <line x1="210" y1="690" x2="1390" y2="690" stroke="#98A2B3" stroke-width="2.5"/>
+    <path d="M210 690 V704" fill="none" stroke="#98A2B3" stroke-width="2.5"/>
+    <path d="M505 690 V704" fill="none" stroke="#98A2B3" stroke-width="2.5"/>
+    <path d="M800 690 V704" fill="none" stroke="#98A2B3" stroke-width="2.5"/>
+    <path d="M1095 690 V704" fill="none" stroke="#98A2B3" stroke-width="2.5"/>
+    <path d="M1390 690 V704" fill="none" stroke="#98A2B3" stroke-width="2.5"/>
+
+    <g>
+      <rect x="72" y="712" width="276" height="294" rx="14" fill="#EFF4FF" stroke="#84ADFF" stroke-width="2"/>
+      <circle cx="106" cy="746" r="12" fill="#2563EB"/>
+      <path d="M100 746 H112 M106 740 V752" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="132" y="740" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">DISCOVERY &amp; CONTENT</text>
+      <text x="96" y="778" fill="#101828" font-size="17" font-weight="750">URL 图与静态事实</text>
+      <text x="96" y="810" fill="#475467" font-size="10">GET / · /sitemap.xml</text>
+      <text x="96" y="834" fill="#475467" font-size="10">/static/page/{id}</text>
+      <text x="96" y="858" fill="#475467" font-size="10">/media/image/{id}.jpg</text>
+      <line x1="96" y1="880" x2="324" y2="880" stroke="#D1E0FF"/>
+      <text x="96" y="906" fill="#667085" font-size="9">canonical · metadata · links</text>
+      <text x="96" y="928" fill="#667085" font-size="9">稳定 Seed 与资源响应</text>
+      <rect x="96" y="952" width="228" height="30" rx="15" fill="#FFFFFF" stroke="#84ADFF"/>
+      <text x="210" y="972" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="750">Frontier URL Discovery</text>
+    </g>
+
+    <g>
+      <rect x="367" y="712" width="276" height="294" rx="14" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <circle cx="401" cy="746" r="12" fill="#7C3AED"/>
+      <path d="M395 740 L407 746 L395 752 Z" fill="#FFFFFF"/>
+      <text x="427" y="740" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">DYNAMIC DOM</text>
+      <text x="391" y="778" fill="#101828" font-size="17" font-weight="750">浏览器渲染页面</text>
+      <text x="391" y="810" fill="#475467" font-size="10">GET /dynamic/page/{id}</text>
+      <text x="391" y="834" fill="#475467" font-size="10">assets/dynamic.js</text>
+      <text x="391" y="858" fill="#475467" font-size="10">50ms 后写入正文与链接</text>
+      <line x1="391" y1="880" x2="619" y2="880" stroke="#E9D7FE"/>
+      <text x="391" y="906" fill="#667085" font-size="9">pending → ready</text>
+      <text x="391" y="928" fill="#667085" font-size="9">验证 Playwright DOM 采集</text>
+      <rect x="391" y="952" width="228" height="30" rx="15" fill="#FFFFFF" stroke="#A78BFA"/>
+      <text x="505" y="972" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="750">Browser-only Content</text>
+    </g>
+
+    <g>
+      <rect x="662" y="712" width="276" height="294" rx="14" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <circle cx="696" cy="746" r="12" fill="#7C3AED"/>
+      <path d="M690 746 L695 751 L703 741" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="722" y="740" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">SESSION &amp; SIGNATURE</text>
+      <text x="686" y="778" fill="#101828" font-size="17" font-weight="750">登录态与浏览器加签</text>
+      <text x="686" y="810" fill="#475467" font-size="10">GET /login · POST /login</text>
+      <text x="686" y="834" fill="#475467" font-size="10">/private/page/{id}</text>
+      <text x="686" y="858" fill="#475467" font-size="10">/signed/page/{level}</text>
+      <line x1="686" y1="880" x2="914" y2="880" stroke="#E9D7FE"/>
+      <text x="686" y="906" fill="#667085" font-size="9">Cookie · ts · nonce · HMAC-SHA256</text>
+      <text x="686" y="928" fill="#667085" font-size="9">basic → cookie → fingerprint</text>
+      <rect x="686" y="952" width="228" height="30" rx="15" fill="#FFFFFF" stroke="#A78BFA"/>
+      <text x="800" y="972" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="750">GET /api/signed</text>
+    </g>
+
+    <g>
+      <rect x="957" y="712" width="276" height="294" rx="14" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <circle cx="991" cy="746" r="12" fill="#7C3AED"/>
+      <circle cx="991" cy="746" r="5" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+      <path d="M991 734 V738 M991 754 V758 M979 746 H983 M999 746 H1003" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="1017" y="740" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">FINGERPRINT LAB</text>
+      <text x="981" y="778" fill="#101828" font-size="17" font-weight="750">浏览器画像与一致性</text>
+      <text x="981" y="810" fill="#475467" font-size="10">/fingerprint/{section}</text>
+      <text x="981" y="834" fill="#475467" font-size="10">browser · graphics · audio</text>
+      <text x="981" y="858" fill="#475467" font-size="10">device · locale · storage · automation</text>
+      <line x1="981" y1="880" x2="1209" y2="880" stroke="#E9D7FE"/>
+      <text x="981" y="906" fill="#667085" font-size="9">Header enrichment · SHA-256 ID</text>
+      <text x="981" y="928" fill="#667085" font-size="9">可解释 risk_flags · 不做黑盒评分</text>
+      <rect x="981" y="952" width="228" height="30" rx="15" fill="#FFFFFF" stroke="#A78BFA"/>
+      <text x="1095" y="972" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="750">POST /api/fingerprint</text>
+    </g>
+
+    <g>
+      <rect x="1252" y="712" width="276" height="294" rx="14" fill="#FFFAEB" stroke="#FEC84B" stroke-width="2"/>
+      <circle cx="1286" cy="746" r="12" fill="#F59E0B"/>
+      <text x="1286" y="750" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="800">429</text>
+      <text x="1312" y="740" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1.1">LOAD &amp; FAILURE</text>
+      <text x="1276" y="778" fill="#101828" font-size="17" font-weight="750">无限翻页与限速</text>
+      <text x="1276" y="810" fill="#475467" font-size="10">/feed/page/{n}</text>
+      <text x="1276" y="834" fill="#475467" font-size="10">next n+1 · fan-out 2n / 2n+1</text>
+      <text x="1276" y="858" fill="#475467" font-size="10">/rate-limit?limit=N</text>
+      <line x1="1276" y1="880" x2="1504" y2="880" stroke="#FDE68A"/>
+      <text x="1276" y="906" fill="#667085" font-size="9">Domain Token Bucket · IP Counter</text>
+      <text x="1276" y="928" fill="#B54708" font-size="9">200 → burst exhausted → 429 → refill</text>
+      <rect x="1276" y="952" width="228" height="30" rx="15" fill="#FFFFFF" stroke="#FEC84B"/>
+      <text x="1390" y="972" text-anchor="middle" fill="#B54708" font-size="9" font-weight="750">Flink Feedback Fixture</text>
+    </g>
+
+  </g>
+</svg>

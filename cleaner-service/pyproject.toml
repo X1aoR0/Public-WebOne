@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "webone-cleaner-service"
+version = "0.1.0"
+description = "Streaming Cleaner service for WebOne training-text extraction and LLM review."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "confluent-kafka>=2.3.0",
+  "minio>=7.2,<8.0",
+  "pydantic>=2.0,<3.0",
+  "requests>=2.31,<3.0",
+]
+
+[project.scripts]
+webone-cleaner-service = "cleaner_service.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cleaner_service"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

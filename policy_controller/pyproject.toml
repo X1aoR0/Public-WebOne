@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "webone-policy-controller"
+version = "0.1.0"
+description = "Control-plane service for WebOne seed revisit and domain policy updates."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "confluent-kafka>=2.3.0",
+    "PyMySQL>=1.1,<2.0",
+]
+
+[project.scripts]
+webone-policy-controller = "policy_controller.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/policy_controller"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../frontier/src"]

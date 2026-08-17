@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>静态文章 {{.ID}}</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <article data-page-id="{{.ID}}">
+    <h1>静态文章 {{.ID}}</h1>
+    <p class="meta">
+      <time datetime="2026-07-28">2026-07-28</time>
+      <span data-author="webone">WebOne Mock Editorial</span>
+      <span data-category="crawler-fixture">crawler-fixture</span>
+    </p>
+    <p class="body">静态页面 fixture 内容，用于验证 URL Discovery 的链接抽取和页面元数据解析。</p>
+    <nav aria-label="相关链接">
+      <a rel="canonical" href="/static/page/{{.ID}}">本文固定链接</a>
+      <a href="/static/page/2">下一篇静态文章</a>
+      <a href="/dynamic/page/{{.ID}}">相关动态页面</a>
+      <a href="/login">登录入口</a>
+      <a href="/media/image/{{.ID}}.jpg">文章配图</a>
+    </nav>
+  </article>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>浏览器指纹检测 {{.ID}}</title>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script defer src="/assets/fingerprint.js"></script>
+</head>
+<body>
+  <main class="fingerprint-page" data-fingerprint-section="{{.ID}}">
+    <header class="fingerprint-header">
+      <div>
+        <h1>浏览器指纹检测</h1>
+        <p>用于 WebOne 本地 browser runtime 画像验证。</p>
+      </div>
+      <section
+        id="fingerprint-result"
+        class="fingerprint-status"
+        data-section="{{.ID}}"
+        data-state="pending"
+        aria-live="polite">
+        等待浏览器采集指纹。
+      </section>
+    </header>
+
+    <nav class="fingerprint-tabs" aria-label="指纹检测模块">
+      <a href="/fingerprint/basic">基础信息</a>
+      <a href="/fingerprint/network">网络信息</a>
+      <a href="/fingerprint/graphics">图形指纹</a>
+      <a href="/fingerprint/audio">音频指纹</a>
+      <a href="/fingerprint/device">设备能力</a>
+      <a href="/fingerprint/locale">时区语言</a>
+    </nav>
+
+    <section class="fingerprint-summary">
+      <article>
+        <span>Fingerprint ID</span>
+        <strong id="fingerprint-id">-</strong>
+      </article>
+      <article>
+        <span>Risk Flags</span>
+        <strong id="risk-count">-</strong>
+      </article>
+      <article>
+        <span>Browser</span>
+        <strong id="summary-browser">-</strong>
+      </article>
+      <article>
+        <span>Timezone</span>
+        <strong id="summary-timezone">-</strong>
+      </article>
+    </section>
+
+    <section id="risk-flags" class="risk-flags"></section>
+
+    <section class="fingerprint-grid">
+      <article class="fingerprint-card" data-section-card="header">
+        <h2>网络与 Header</h2>
+        <dl id="fingerprint-header"></dl>
+      </article>
+      <article class="fingerprint-card" data-section-card="browser">
+        <h2>浏览器基础信息</h2>
+        <dl id="fingerprint-browser"></dl>
+      </article>
+      <article class="fingerprint-card" data-section-card="graphics">
+        <h2>图形指纹</h2>
+        <dl id="fingerprint-graphics"></dl>
+      </article>
+      <article class="fingerprint-card" data-section-card="audio">
+        <h2>音频指纹</h2>
+        <dl id="fingerprint-audio"></dl>
+      </article>
+      <article class="fingerprint-card" data-section-card="device">
+        <h2>设备能力</h2>
+        <dl id="fingerprint-device"></dl>
+      </article>
+      <article class="fingerprint-card" data-section-card="locale">
+        <h2>时区与语言</h2>
+        <dl id="fingerprint-locale"></dl>
+      </article>
+      <article class="fingerprint-card" data-section-card="storage">
+        <h2>Storage</h2>
+        <dl id="fingerprint-storage"></dl>
+      </article>
+      <article class="fingerprint-card" data-section-card="automation">
+        <h2>自动化特征</h2>
+        <dl id="fingerprint-automation"></dl>
+      </article>
+    </section>
+
+    <details class="fingerprint-raw">
+      <summary>原始 JSON</summary>
+      <pre id="fingerprint-json">等待采集。</pre>
+    </details>
+  </main>
+</body>
+</html>

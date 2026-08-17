@@ -1,0 +1,375 @@
+name: webone-local
+
+services:
+  redis:
+    # 使用的镜像
+    image: redis:7-alpine
+    container_name: webone-redis
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redpanda:
+    image: redpandadata/redpanda:latest
+    container_name: webone-redpanda
+    # 指定模式为开发者模式
+    # 限制资源1核心、1GB内存
+    # 监听地址为9092
+    command:
+      - redpanda
+      - start
+      - --mode
+      - dev-container
+      - --smp
+      - "1"
+      - --memory
+      - 1G
+      - --reserve-memory
+      - 0M
+      - --overprovisioned
+      # 集群中的每个broker应该有一个不同的node id，我们现在就一个，所以之类就是0
+      - --node-id
+      - "0"
+      - --check=false
+      # Redpanda 实际监听 Kafka 协议的地址：容器内和宿主机各用一个 listener。
+      - --kafka-addr
+      - INTERNAL://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092
+      # 客户端应该用哪个地址连接。容器内使用 redpanda:9092，宿主机仍使用 localhost:9092。
+      - --advertise-kafka-addr
+      - INTERNAL://redpanda:9092,OUTSIDE://localhost:9092
+      # Redpanda节点之间的RPC监听地址
+      - --rpc-addr
+      - 0.0.0.0:33145
+      # 告诉集群内其他 broker 应该连接的地址
+      - --advertise-rpc-addr
+      - redpanda:33145
+    ports:
+    # 9092就是Kafka监听端口
+      - "9092:19092"
+      - "9644:9644"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  
+  redpanda-console:
+    image: redpandadata/console:latest
+    container_name: webone-redpanda-console
+    # 依赖 redpanda 健康后再启动
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    # 容器之间通过服务名访问
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    # 端口号暴露出来是8088
+    ports:
+      - "8088:8080"
+
+  redpanda-init:
+    image: redpandadata/redpanda:latest
+    container_name: webone-redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        rpk topic create fetch_tasks crawl_results domain_feedback --brokers redpanda:9092 || true
+
+  frontier:
+    build:
+      context: ../frontier
+    container_name: webone-frontier
+    depends_on:
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    environment:
+      WEBONE_ENV: local
+      WEBONE_FRONTIER_LOG_PATH: /var/log/webone/frontier.jsonl
+    volumes:
+      - ../logs:/var/log/webone
+    command:
+      - worker
+      - --redis-url
+      - redis://redis:6379/0
+      - --redis-namespace
+      - webone:frontier
+      - --kafka-bootstrap
+      - redpanda:9092
+      - --fetch-tasks-topic
+      - fetch_tasks
+      - --crawl-results-topic
+      - crawl_results
+      - --result-auto-offset-reset
+      - latest
+    restart: unless-stopped
+
+  fetcher:
+    build:
+      context: ..
+      dockerfile: fetcher/Dockerfile
+    container_name: webone-fetcher
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      WEBONE_ENV: local
+      WEBONE_FETCHER_BACKEND: aiohttp
+      WEBONE_KAFKA_BOOTSTRAP: redpanda:9092
+      WEBONE_FETCH_TASKS_TOPIC: fetch_tasks
+      WEBONE_CRAWL_RESULTS_TOPIC: crawl_results
+      WEBONE_FETCHER_GROUP_ID: webone-fetcher-worker
+      WEBONE_FETCHER_CLIENT_ID: webone-fetcher-local
+      WEBONE_FETCH_TIMEOUT_SECONDS: "10"
+      WEBONE_STORAGE_BACKEND: minio
+      WEBONE_OBJECT_ENDPOINT: minio:9000
+      WEBONE_OBJECT_BUCKET: webone
+      WEBONE_OBJECT_ACCESS_KEY: webone
+      WEBONE_OBJECT_SECRET_KEY: ${WEBONE_LOCAL_SECRET:-change-me-local-only}
+      WEBONE_OBJECT_ROOT_PREFIX: raw
+      WEBONE_FETCHER_LOG_PATH: /var/log/webone/fetcher.jsonl
+    volumes:
+      - ../logs:/var/log/webone
+    command:
+      - worker-loop
+      - --batch-size
+      - "10"
+      - --concurrency
+      - "5"
+      - --idle-sleep-seconds
+      - "1"
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    container_name: webone-minio
+    command:
+      - server
+      - /data
+      - --console-address
+      - ":9001"
+    environment:
+      MINIO_ROOT_USER: webone
+      MINIO_ROOT_PASSWORD: ${WEBONE_LOCAL_SECRET:-change-me-local-only}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: webone-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mc alias set webone-local http://minio:9000 webone ${WEBONE_LOCAL_SECRET:-change-me-local-only}
+        mc mb --ignore-existing webone-local/webone
+        mc anonymous set none webone-local/webone
+
+# 增加ClickHouse服务，用于日志分析
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.7.1.1315
+    container_name: webone-clickhouse
+    environment:
+      CLICKHOUSE_DB: webone_observability
+      CLICKHOUSE_USER: webone
+      CLICKHOUSE_PASSWORD: ${WEBONE_LOCAL_SECRET:-change-me-local-only}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      # HTTP查询端口
+      - "8123:8123"
+      # native client
+      - "19000:9000"
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+      # 把sql放到docker-entrypoint-initdb.d里，这样首次启动即建库建表
+      - ../observability/clickhouse/schema.sql:/docker-entrypoint-initdb.d/001_observability_schema.sql:ro
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "webone", "--password", "${WEBONE_LOCAL_SECRET:-change-me-local-only}", "--query", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # vector负责收集日志
+  vector:
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-local}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://clickhouse:8123
+      WEBONE_CLICKHOUSE_DATABASE: webone_observability
+      WEBONE_CLICKHOUSE_USER: webone
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_LOCAL_SECRET:-change-me-local-only}
+      PROCFS_ROOT: /host/proc
+      SYSFS_ROOT: /host/sys
+      HOST_PROC: /host/proc
+      HOST_SYS: /host/sys
+      HOST_ETC: /host/root/etc
+    ports:
+      - "127.0.0.1:${WEBONE_VECTOR_METRICS_PORT:-9598}:9598"
+    volumes:
+      - ../observability/vector/vector.toml:/etc/vector/vector.toml:ro
+      - ../logs:/var/log/webone:ro
+      - vector-data:/var/lib/vector
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "vector",
+          "validate",
+          "--dangerously-allow-env-var-interpolation",
+          "--skip-healthchecks",
+          "/etc/vector/vector.toml"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  dashboard:
+    build:
+      context: ../observability-ui
+    image: webone-dashboard:local
+    container_name: webone-dashboard
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      WEBONE_ENV: local
+      WEBONE_DASHBOARD_VERSION: local
+      WEBONE_CLICKHOUSE_ENDPOINT: http://clickhouse:8123
+      WEBONE_CLICKHOUSE_DATABASE: webone_observability
+      WEBONE_CLICKHOUSE_USER: webone
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_LOCAL_SECRET:-change-me-local-only}
+      WEBONE_HEALTH_VECTOR_URL: http://vector:8686/health
+      WEBONE_HEALTH_VECTOR_ECS2_URL: ${WEBONE_HEALTH_VECTOR_ECS2_URL:-}
+      WEBONE_HEALTH_REDIS_ADDR: ${WEBONE_HEALTH_REDIS_ADDR:-redis:6379}
+      WEBONE_HEALTH_KAFKA_ADDR: ${WEBONE_HEALTH_KAFKA_ADDR:-redpanda:9092}
+      WEBONE_HEALTH_MINIO_URL: ${WEBONE_HEALTH_MINIO_URL:-http://minio:9000/minio/health/ready}
+      WEBONE_HEALTH_FLINK_URL: ${WEBONE_HEALTH_FLINK_URL:-}
+      WEBONE_HOST_METRICS_ECS1_URL: http://vector:9598/metrics
+      WEBONE_HOST_METRICS_ECS2_URL: ${WEBONE_HOST_METRICS_ECS2_URL:-}
+      WEBONE_HEALTH_TIMEOUT_SECONDS: ${WEBONE_HEALTH_TIMEOUT_SECONDS:-3}
+    ports:
+      - "8090:8090"
+    restart: unless-stopped
+
+  # 本地默认不启动；仅在本机 Kafka 可达并需要 Domain 反馈看板时启用。
+  vector-feedback:
+    profiles: ["feedback"]
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector-feedback
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    volumes:
+      - ../observability/vector/vector-feedback.toml:/etc/vector/vector.toml:ro
+      - vector-feedback-data:/var/lib/vector-feedback
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-local}
+      WEBONE_KAFKA_BOOTSTRAP: redpanda:9092
+      WEBONE_DOMAIN_FEEDBACK_TOPIC: domain_feedback
+      WEBONE_OBSERVABILITY_KAFKA_GROUP_ID: webone-observability-local
+      WEBONE_CLICKHOUSE_ENDPOINT: http://clickhouse:8123
+      WEBONE_CLICKHOUSE_DATABASE: webone_observability
+      WEBONE_CLICKHOUSE_USER: webone
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_LOCAL_SECRET:-change-me-local-only}
+    restart: unless-stopped
+
+  # Docker 基础组件日志默认不采集；排查 Redis/Redpanda/ClickHouse 时显式启用。
+  vector-infra:
+    profiles: ["infra-logs"]
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector-infra
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    volumes:
+      - ../observability/vector/vector-infra.toml:/etc/vector/vector.toml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - vector-infra-data:/var/lib/vector-infra
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-local}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://clickhouse:8123
+      WEBONE_CLICKHOUSE_DATABASE: webone_observability
+      WEBONE_CLICKHOUSE_USER: webone
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_LOCAL_SECRET:-change-me-local-only}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "vector",
+          "validate",
+          "--dangerously-allow-env-var-interpolation",
+          "--skip-healthchecks",
+          "/etc/vector/vector.toml"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  redis-data:
+  redpanda-data:
+  minio-data:
+  clickhouse-data:
+  vector-data:
+  vector-feedback-data:
+  vector-infra-data:

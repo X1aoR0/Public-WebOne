@@ -1,0 +1,415 @@
+name: webone-ecs1
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: webone-redis
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+    ports:
+      - "${WEBONE_REDIS_PORT:-6379}:6379"
+    volumes:
+      - ${WEBONE_DATA_DIR:-/data/webone}/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redpanda:
+    image: redpandadata/redpanda:latest
+    container_name: webone-redpanda
+    command:
+      - redpanda
+      - start
+      - --mode
+      - dev-container
+      - --smp
+      - "${WEBONE_REDPANDA_SMP:-1}"
+      - --memory
+      - "${WEBONE_REDPANDA_MEMORY:-1G}"
+      - --reserve-memory
+      - 0M
+      - --overprovisioned
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - INTERNAL://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092,VPC://0.0.0.0:29092
+      # INTERNAL: ECS1 docker 网络内(redpanda-init 等)。
+      # OUTSIDE:  本地笔记本走公网 IP。
+      # VPC:      同 VPC 的 ECS2(Flink)走内网 IP,免公网流量。additive,不影响前两者。
+      - --advertise-kafka-addr
+      - INTERNAL://redpanda:9092,OUTSIDE://${WEBONE_ECS1_PRIVATE_IP:?set WEBONE_ECS1_PRIVATE_IP}:${WEBONE_KAFKA_PORT:-9092},VPC://${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_KAFKA_VPC_PORT:-29092}
+      - --rpc-addr
+      - 0.0.0.0:33145
+      - --advertise-rpc-addr
+      - redpanda:33145
+    ports:
+      - "${WEBONE_KAFKA_PORT:-9092}:19092"
+      - "${WEBONE_KAFKA_VPC_PORT:-29092}:29092"
+      - "${WEBONE_REDPANDA_ADMIN_PORT:-9644}:9644"
+    volumes:
+      - ${WEBONE_DATA_DIR:-/data/webone}/redpanda:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redpanda-init:
+    image: redpandadata/redpanda:latest
+    container_name: webone-redpanda-init
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        rpk topic create fetch_tasks crawl_results domain_feedback --brokers redpanda:9092 || true
+
+  frontier:
+    build:
+      context: ../frontier
+    image: ${WEBONE_FRONTIER_IMAGE:-webone-frontier:local}
+    container_name: webone-frontier
+    depends_on:
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    environment:
+      WEBONE_ENV: ecs1
+      WEBONE_VERSION: ${WEBONE_FRONTIER_VERSION:-local}
+      WEBONE_FRONTIER_LOG_PATH: /var/log/webone/frontier.jsonl
+    volumes:
+      - ${WEBONE_LOG_DIR:-/data/webone/logs}:/var/log/webone
+    command:
+      - worker
+      - --redis-url
+      - redis://redis:6379/0
+      - --redis-namespace
+      - ${WEBONE_FRONTIER_REDIS_NAMESPACE:-webone:frontier}
+      - --kafka-bootstrap
+      - redpanda:9092
+      - --fetch-tasks-topic
+      - ${WEBONE_FETCH_TASKS_TOPIC:-fetch_tasks}
+      - --crawl-results-topic
+      - ${WEBONE_CRAWL_RESULTS_TOPIC:-crawl_results}
+      - --dispatcher-id
+      - ${WEBONE_FRONTIER_DISPATCHER_ID:-frontier-ecs1}
+      - --fetcher-group-id
+      - ${WEBONE_FETCHER_GROUP_ID:-webone-fetcher-worker}
+      - --dispatch-pending-target
+      - ${WEBONE_FRONTIER_DISPATCH_PENDING_TARGET:-12}
+      - --result-group-id
+      - ${WEBONE_FRONTIER_RESULT_GROUP_ID:-frontier-ecs1-result-consumer}
+      - --result-auto-offset-reset
+      - ${WEBONE_FRONTIER_RESULT_OFFSET_RESET:-latest}
+      - --result-max-retries
+      - ${WEBONE_FRONTIER_RESULT_MAX_RETRIES:-3}
+      - --target-host
+      - ${WEBONE_FRONTIER_TARGET_HOST:-ahu.edu.cn}
+      - --target-domain-weight
+      - ${WEBONE_FRONTIER_TARGET_DOMAIN_WEIGHT:-3.0}
+      - --external-domain-weight
+      - ${WEBONE_FRONTIER_EXTERNAL_DOMAIN_WEIGHT:-0.1}
+      - --target-qps
+      - ${WEBONE_FRONTIER_TARGET_QPS:-15.0}
+      - --target-token-bucket-cap
+      - ${WEBONE_FRONTIER_TARGET_TOKEN_BUCKET_CAP:-30.0}
+      - --external-qps
+      - ${WEBONE_FRONTIER_EXTERNAL_QPS:-1.0}
+      - --external-token-bucket-cap
+      - ${WEBONE_FRONTIER_EXTERNAL_TOKEN_BUCKET_CAP:-2.0}
+    restart: unless-stopped
+
+  # Mock 目标站点:压测和验证 Flink 反馈闭环用的可控目标 domain。
+  # /feed/page/{n} 无限翻页持续给 Frontier 产出新 URL;/feed/ 路径按 domain 速率型限速,
+  # 全速抓取会返回 429,让 Flink 判该 domain 为坏并驱动降速反馈。
+  # 对外端口只应放行给可信来源(本地 fetcher 的公网 IP)。
+  mock-site:
+    build:
+      context: ../mock-site
+    image: ${WEBONE_MOCK_SITE_IMAGE:-webone-mock-site:local}
+    container_name: webone-mock-site
+    environment:
+      MOCK_SITE_ADDR: ":8080"
+      # 实验策略建议 mock-site Base QPS=6；1.5 rps / 3 burst 可稳定触发
+      # Transport ×1→×0.5→×0.1→恢复的 Flink 闭环。0 关闭限速。
+      WEBONE_MOCK_RATELIMIT_RPS: ${WEBONE_MOCK_RATELIMIT_RPS:-1.5}
+      WEBONE_MOCK_RATELIMIT_BURST: ${WEBONE_MOCK_RATELIMIT_BURST:-3}
+    ports:
+      - "${WEBONE_MOCK_SITE_PORT:-18090}:8080"
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8.4
+    container_name: webone-mysql
+    environment:
+      MYSQL_DATABASE: ${WEBONE_POLICY_MYSQL_DATABASE:-webone_policy}
+      MYSQL_USER: ${WEBONE_POLICY_MYSQL_USER:-webone}
+      MYSQL_PASSWORD: ${WEBONE_POLICY_MYSQL_PASSWORD:?set WEBONE_POLICY_MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${WEBONE_POLICY_MYSQL_ROOT_PASSWORD:?set WEBONE_POLICY_MYSQL_ROOT_PASSWORD}
+    ports:
+      - "${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_POLICY_MYSQL_VPC_PORT:-3306}:3306"
+    volumes:
+      - ${WEBONE_DATA_DIR:-/data/webone}/mysql:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -u root -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  policy-controller:
+    build:
+      context: ..
+      dockerfile: policy_controller/Dockerfile
+    image: ${WEBONE_POLICY_CONTROLLER_IMAGE:-webone-policy-controller:local}
+    container_name: webone-policy-controller
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      redpanda-init:
+        condition: service_completed_successfully
+    command:
+      - --mysql-host
+      - mysql
+      - --mysql-port
+      - "3306"
+      - --mysql-user
+      - ${WEBONE_POLICY_MYSQL_USER:-webone}
+      - --mysql-password
+      - ${WEBONE_POLICY_MYSQL_PASSWORD:?set WEBONE_POLICY_MYSQL_PASSWORD}
+      - --mysql-database
+      - ${WEBONE_POLICY_MYSQL_DATABASE:-webone_policy}
+      - worker
+      - --kafka-bootstrap
+      - redpanda:9092
+      - --domain-feedback-topic
+      - ${WEBONE_DOMAIN_FEEDBACK_TOPIC:-domain_feedback}
+      - --feedback-group-id
+      - ${WEBONE_POLICY_FEEDBACK_GROUP_ID:-policy-controller-feedback-consumer}
+      - --feedback-auto-offset-reset
+      - ${WEBONE_POLICY_FEEDBACK_OFFSET_RESET:-latest}
+      - --feedback-idle-sleep-seconds
+      - ${WEBONE_POLICY_FEEDBACK_IDLE_SLEEP_SECONDS:-1.0}
+      - --seed-limit
+      - ${WEBONE_POLICY_SEED_SYNC_LIMIT:-100}
+      - --seed-idle-sleep-seconds
+      - ${WEBONE_POLICY_SEED_IDLE_SLEEP_SECONDS:-5.0}
+      - --redis-url
+      - redis://redis:6379/0
+      - --redis-namespace
+      - ${WEBONE_FRONTIER_REDIS_NAMESPACE:-webone:frontier}
+    restart: unless-stopped
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.7.1.1315
+    container_name: webone-clickhouse
+    environment:
+      CLICKHOUSE_DB: ${WEBONE_CLICKHOUSE_DATABASE:-webone_observability}
+      CLICKHOUSE_USER: ${WEBONE_CLICKHOUSE_USER:-webone}
+      CLICKHOUSE_PASSWORD: ${WEBONE_CLICKHOUSE_PASSWORD:?set WEBONE_CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    # ClickHouse 不暴露公网，Dashboard 和 Vector 通过 compose 网络访问。
+    ports:
+      # 仅绑定 ECS1 VPC 私网 IP，供 ECS2 Vector Agent 写入；禁止安全组对公网放行。
+      - "${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_CLICKHOUSE_VPC_PORT:-8123}:8123"
+    volumes:
+      - ${WEBONE_DATA_DIR:-/data/webone}/clickhouse:/var/lib/clickhouse
+      - ../observability/clickhouse/schema.sql:/docker-entrypoint-initdb.d/001_observability_schema.sql:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "clickhouse-client --user \"$${CLICKHOUSE_USER}\" --password \"$${CLICKHOUSE_PASSWORD}\" --query 'SELECT 1'"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  vector:
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-ecs1}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://clickhouse:8123
+      WEBONE_CLICKHOUSE_DATABASE: ${WEBONE_CLICKHOUSE_DATABASE:-webone_observability}
+      WEBONE_CLICKHOUSE_USER: ${WEBONE_CLICKHOUSE_USER:-webone}
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_CLICKHOUSE_PASSWORD:?set WEBONE_CLICKHOUSE_PASSWORD}
+      PROCFS_ROOT: /host/proc
+      SYSFS_ROOT: /host/sys
+      HOST_PROC: /host/proc
+      HOST_SYS: /host/sys
+      HOST_ETC: /host/root/etc
+    volumes:
+      - ../observability/vector/vector.toml:/etc/vector/vector.toml:ro
+      - ${WEBONE_LOG_DIR:-/data/webone/logs}:/var/log/webone:ro
+      - ${WEBONE_DATA_DIR:-/data/webone}/vector:/var/lib/vector
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+      - /data:/host/data:ro
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "vector",
+          "validate",
+          "--dangerously-allow-env-var-interpolation",
+          "--skip-healthchecks",
+          "/etc/vector/vector.toml"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  vector-feedback:
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector-feedback
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-ecs1}
+      WEBONE_KAFKA_BOOTSTRAP: redpanda:9092
+      WEBONE_DOMAIN_FEEDBACK_TOPIC: ${WEBONE_DOMAIN_FEEDBACK_TOPIC:-domain_feedback}
+      WEBONE_OBSERVABILITY_KAFKA_GROUP_ID: ${WEBONE_OBSERVABILITY_KAFKA_GROUP_ID:-webone-observability-ecs1}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://clickhouse:8123
+      WEBONE_CLICKHOUSE_DATABASE: ${WEBONE_CLICKHOUSE_DATABASE:-webone_observability}
+      WEBONE_CLICKHOUSE_USER: ${WEBONE_CLICKHOUSE_USER:-webone}
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_CLICKHOUSE_PASSWORD:?set WEBONE_CLICKHOUSE_PASSWORD}
+    volumes:
+      - ../observability/vector/vector-feedback.toml:/etc/vector/vector.toml:ro
+      - ${WEBONE_DATA_DIR:-/data/webone}/vector-feedback:/var/lib/vector-feedback
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    restart: unless-stopped
+
+  # 默认关闭。仅排查基础设施自身问题时使用 --profile infra-logs 启动。
+  vector-infra:
+    profiles: ["infra-logs"]
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector-infra
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-ecs1}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://clickhouse:8123
+      WEBONE_CLICKHOUSE_DATABASE: ${WEBONE_CLICKHOUSE_DATABASE:-webone_observability}
+      WEBONE_CLICKHOUSE_USER: ${WEBONE_CLICKHOUSE_USER:-webone}
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_CLICKHOUSE_PASSWORD:?set WEBONE_CLICKHOUSE_PASSWORD}
+    volumes:
+      - ../observability/vector/vector-infra.toml:/etc/vector/vector.toml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${WEBONE_DATA_DIR:-/data/webone}/vector-infra:/var/lib/vector-infra
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "vector",
+          "validate",
+          "--dangerously-allow-env-var-interpolation",
+          "--skip-healthchecks",
+          "/etc/vector/vector.toml"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: ../observability-ui
+    image: ${WEBONE_DASHBOARD_IMAGE:-webone-dashboard:local}
+    container_name: webone-dashboard
+    depends_on:
+      clickhouse:
+        condition: service_healthy
+    environment:
+      WEBONE_ENV: ecs
+      WEBONE_DASHBOARD_VERSION: ${WEBONE_DASHBOARD_VERSION:-local}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://clickhouse:8123
+      WEBONE_CLICKHOUSE_DATABASE: ${WEBONE_CLICKHOUSE_DATABASE:-webone_observability}
+      WEBONE_CLICKHOUSE_USER: ${WEBONE_CLICKHOUSE_USER:-webone}
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_CLICKHOUSE_PASSWORD:?set WEBONE_CLICKHOUSE_PASSWORD}
+      WEBONE_HEALTH_VECTOR_URL: http://vector:8686/health
+      WEBONE_HEALTH_VECTOR_ECS2_URL: ${WEBONE_HEALTH_VECTOR_ECS2_URL:-}
+      WEBONE_HEALTH_VECTOR_ECS3_URL: ${WEBONE_HEALTH_VECTOR_ECS3_URL:-}
+      WEBONE_HEALTH_REDIS_ADDR: redis:6379
+      WEBONE_HEALTH_REDIS_PASSWORD: ${WEBONE_HEALTH_REDIS_PASSWORD:-}
+      WEBONE_FRONTIER_REDIS_NAMESPACE: ${WEBONE_FRONTIER_REDIS_NAMESPACE:-webone:frontier}
+      WEBONE_HEALTH_KAFKA_ADDR: redpanda:9092
+      WEBONE_HEALTH_MINIO_URL: ${WEBONE_HEALTH_MINIO_URL:-}
+      WEBONE_HEALTH_FLINK_URL: ${WEBONE_HEALTH_FLINK_URL:-}
+      WEBONE_HEALTH_CLEANER_URL: ${WEBONE_HEALTH_CLEANER_URL:-}
+      WEBONE_HEALTH_IDENTITY_URL: ${WEBONE_HEALTH_IDENTITY_URL:-}
+      # Frontier / Policy Controller / Policy MySQL 与 Dashboard 同在 ECS1,走 Compose 内网名。
+      WEBONE_HEALTH_FRONTIER_URL: ${WEBONE_HEALTH_FRONTIER_URL:-http://frontier:18082/health}
+      WEBONE_HEALTH_POLICY_URL: ${WEBONE_HEALTH_POLICY_URL:-http://policy-controller:18083/health}
+      WEBONE_HEALTH_POLICY_MYSQL_ADDR: ${WEBONE_HEALTH_POLICY_MYSQL_ADDR:-mysql:3306}
+      # Identity MySQL 在 ECS2,走 VPC 私网地址。
+      WEBONE_HEALTH_IDENTITY_MYSQL_ADDR: ${WEBONE_HEALTH_IDENTITY_MYSQL_ADDR:-}
+      WEBONE_HOST_METRICS_ECS1_URL: ${WEBONE_HOST_METRICS_ECS1_URL:-http://vector:9598/metrics}
+      WEBONE_HOST_METRICS_ECS2_URL: ${WEBONE_HOST_METRICS_ECS2_URL:-}
+      WEBONE_HOST_METRICS_ECS3_URL: ${WEBONE_HOST_METRICS_ECS3_URL:-}
+      WEBONE_CLEANER_MINIO_ENDPOINT: ${WEBONE_CLEANER_MINIO_ENDPOINT:-}
+      WEBONE_CLEANER_MINIO_ACCESS_KEY: ${WEBONE_CLEANER_MINIO_ACCESS_KEY:-}
+      WEBONE_CLEANER_MINIO_SECRET_KEY: ${WEBONE_CLEANER_MINIO_SECRET_KEY:-}
+      WEBONE_CLEANER_MINIO_BUCKET: ${WEBONE_CLEANER_MINIO_BUCKET:-webone}
+      WEBONE_CLEANER_MINIO_PREFIX: ${WEBONE_CLEANER_MINIO_PREFIX:-silver/basic_text}
+      WEBONE_CLEANER_REVIEW_PREFIX: ${WEBONE_CLEANER_REVIEW_PREFIX:-silver/llm_review}
+      WEBONE_CLEANER_MINIO_REGION: ${WEBONE_CLEANER_MINIO_REGION:-us-east-1}
+      WEBONE_HEALTH_TIMEOUT_SECONDS: ${WEBONE_HEALTH_TIMEOUT_SECONDS:-3}
+      WEBONE_DASHBOARD_AUTH_USERNAME: ${WEBONE_DASHBOARD_AUTH_USERNAME:?set WEBONE_DASHBOARD_AUTH_USERNAME}
+      WEBONE_DASHBOARD_AUTH_PASSWORD: ${WEBONE_DASHBOARD_AUTH_PASSWORD:?set WEBONE_DASHBOARD_AUTH_PASSWORD}
+      WEBONE_DASHBOARD_SESSION_SECRET: ${WEBONE_DASHBOARD_SESSION_SECRET:?set WEBONE_DASHBOARD_SESSION_SECRET}
+      WEBONE_DASHBOARD_SESSION_TTL_HOURS: ${WEBONE_DASHBOARD_SESSION_TTL_HOURS:-12}
+      # 当前直接使用 HTTP 公网 IP，不能启用 Secure Cookie；接入 HTTPS 后必须改为 true。
+      WEBONE_DASHBOARD_SECURE_COOKIE: ${WEBONE_DASHBOARD_SECURE_COOKIE:-false}
+    # Dashboard 可按环境变量选择公网、私网或 loopback 监听地址。
+    ports:
+      - "${WEBONE_DASHBOARD_BIND_ADDRESS:-0.0.0.0}:${WEBONE_DASHBOARD_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped

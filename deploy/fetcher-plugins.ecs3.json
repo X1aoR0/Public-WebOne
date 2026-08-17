@@ -1,0 +1,16 @@
+{
+  "default_plugin": "generic_playwright_render",
+  "rules": [
+    {
+      "plugin": "zhihu_identity",
+      "domains": [
+        "zhihu.com"
+      ],
+      "path_prefixes": [
+        "/"
+      ],
+      "priority": 100,
+      "include_subdomains": true
+    }
+  ]
+}

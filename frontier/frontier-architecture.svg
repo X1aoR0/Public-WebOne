@@ -1,0 +1,237 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200" role="img" aria-labelledby="title description">
+  <title id="title">WebOne Frontier architecture</title>
+  <desc id="description">WebOne Frontier 从 URL 进入、规范化去重、Redis 状态调度、Kafka 派发、结果回流到重试和终态的完整架构。</desc>
+
+  <defs>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-orange" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#F59E0B"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#98A2B3"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#101828" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="1200" rx="28" fill="#F7F8FA"/>
+
+  <g font-family="Inter, Noto Sans SC, Arial, sans-serif">
+    <text x="56" y="54" fill="#101828" font-size="28" font-weight="750">WebOne Frontier 架构</text>
+    <text x="56" y="82" fill="#667085" font-size="13">Redis 保存在线状态，Kafka 隔离抓取执行，Worker 循环推动状态机前进</text>
+
+    <g transform="translate(1218 46)">
+      <circle cx="0" cy="0" r="5" fill="#2563EB"/>
+      <text x="14" y="4" fill="#475467" font-size="11">任务 / 数据流</text>
+      <circle cx="132" cy="0" r="5" fill="#F59E0B"/>
+      <text x="146" y="4" fill="#475467" font-size="11">重试 / 恢复</text>
+      <circle cx="264" cy="0" r="5" fill="#7C3AED"/>
+      <text x="278" y="4" fill="#475467" font-size="11">策略控制</text>
+    </g>
+
+    <!-- Boundary -->
+    <rect x="40" y="112" width="1520" height="188" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="144" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">BOUNDARY · 输入、策略与外部执行</text>
+
+    <rect x="40" y="324" width="1520" height="354" rx="18" fill="#EFF4FF" stroke="#D1E0FF"/>
+    <text x="64" y="356" fill="#2563EB" font-size="10" font-weight="800" letter-spacing="1.6">FRONTIER CORE · 统一入口 + 五个并发 Worker 循环</text>
+    <rect x="1194" y="337" width="318" height="28" rx="14" fill="#FFFFFF" stroke="#84ADFF"/>
+    <text x="1353" y="355" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800">SHARED REDIS STATE · FAIL FAST</text>
+
+    <rect x="40" y="702" width="1520" height="278" rx="18" fill="#F2F4F7" stroke="#E4E7EC"/>
+    <text x="64" y="734" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">REDIS ONLINE STATE · Namespace: webone:frontier</text>
+
+    <rect x="40" y="1004" width="1520" height="156" rx="18" fill="#FFFAEB" stroke="#FEC84B"/>
+    <text x="64" y="1036" fill="#B54708" font-size="10" font-weight="800" letter-spacing="1.6">RESULT &amp; RECOVERY · 明确的结果分支，不与调度主链混线</text>
+
+    <!-- Boundary cards -->
+    <g filter="url(#shadow)">
+      <rect x="72" y="170" width="260" height="96" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="202" y="196" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">URL INPUT</text>
+      <text x="202" y="224" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Raw Seed / Discovered Link</text>
+      <text x="202" y="247" text-anchor="middle" fill="#667085" font-size="10">CLI Submit · Fetch Result Link</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="430" y="170" width="260" height="96" rx="12" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="560" y="196" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">CONTROL PLANE</text>
+      <text x="560" y="224" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Policy Controller</text>
+      <text x="560" y="247" text-anchor="middle" fill="#6941C6" font-size="10">Domain weight · QPS · Seed next_fetch_at</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="788" y="170" width="300" height="96" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="938" y="196" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">EVENT BUS</text>
+      <text x="938" y="224" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Kafka</text>
+      <text x="938" y="247" text-anchor="middle" fill="#667085" font-size="10">fetch_tasks → · ← crawl_results</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="1186" y="170" width="342" height="96" rx="12" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <circle cx="1494" cy="192" r="10" fill="#2563EB"/>
+      <text x="1494" y="196" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="800">N</text>
+      <text x="1357" y="196" text-anchor="middle" fill="#84ADFF" font-size="9" font-weight="800" letter-spacing="1.1">EXECUTION</text>
+      <text x="1357" y="224" text-anchor="middle" fill="#FFFFFF" font-size="17" font-weight="750">Fetcher Consumer Group</text>
+      <text x="1357" y="247" text-anchor="middle" fill="#D0D5DD" font-size="10">抓取 · Raw Storage · 链接发现</text>
+    </g>
+
+    <!-- Boundary connectors -->
+    <path d="M202 266 V306 H54 V454 H88" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="70" y="326" fill="#2563EB" font-size="9" font-weight="700">submit</text>
+
+    <path d="M560 266 H690 V684" fill="none" stroke="#7C3AED" stroke-width="3" stroke-dasharray="7 5"/>
+    <path d="M690 684 H620 V760" fill="none" stroke="#7C3AED" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#arrow-purple)"/>
+    <path d="M690 684 H720 V760" fill="none" stroke="#7C3AED" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#arrow-purple)"/>
+    <rect x="478" y="287" width="164" height="28" rx="14" fill="#F4F3FF" stroke="#C3B5FD"/>
+    <text x="560" y="305" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800">写入策略与到期 Seed</text>
+
+    <path d="M1088 210 H1186" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="1137" y="198" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">fetch_tasks</text>
+
+    <path d="M1186 244 H1088" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="1137" y="263" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">crawl_results</text>
+
+    <!-- Worker cards -->
+    <g>
+      <rect x="88" y="390" width="270" height="128" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="223" y="416" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">INGRESS</text>
+      <text x="223" y="446" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Normalize &amp; Deduplicate</text>
+      <text x="223" y="472" text-anchor="middle" fill="#475467" font-size="11">HTTP(S) 校验 · Canonical URL</text>
+      <text x="223" y="493" text-anchor="middle" fill="#667085" font-size="10">SHA-256 · seen_urls 原子去重</text>
+    </g>
+
+    <g>
+      <rect x="402" y="390" width="270" height="128" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="537" y="416" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">TIME PLANE</text>
+      <text x="537" y="446" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Promote Due URLs</text>
+      <text x="537" y="472" text-anchor="middle" fill="#475467" font-size="11">DELAYED → READY</text>
+      <text x="537" y="493" text-anchor="middle" fill="#667085" font-size="10">next_fetch_at 到期后原子提升</text>
+    </g>
+
+    <g>
+      <rect x="716" y="390" width="270" height="128" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="851" y="416" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">SAFETY PLANE</text>
+      <text x="851" y="446" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Wake Domains</text>
+      <text x="851" y="472" text-anchor="middle" fill="#475467" font-size="11">Token 不足 → 等待补充</text>
+      <text x="851" y="493" text-anchor="middle" fill="#667085" font-size="10">domain_wakeup → active_domains</text>
+    </g>
+
+    <g>
+      <rect x="1030" y="390" width="270" height="128" rx="12" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <text x="1165" y="416" text-anchor="middle" fill="#84ADFF" font-size="9" font-weight="800" letter-spacing="1.1">DISPATCH PLANE</text>
+      <text x="1165" y="446" text-anchor="middle" fill="#FFFFFF" font-size="17" font-weight="750">Select &amp; Dispatch</text>
+      <text x="1165" y="472" text-anchor="middle" fill="#D0D5DD" font-size="11">Backlog Guard · Strict Domain Weight</text>
+      <text x="1165" y="493" text-anchor="middle" fill="#98A2B3" font-size="10">Token Bucket · Ready ZSET · task_id</text>
+    </g>
+
+    <g>
+      <rect x="1344" y="390" width="168" height="128" rx="12" fill="#FFFFFF" stroke="#FEC84B" stroke-width="2"/>
+      <text x="1428" y="416" text-anchor="middle" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1.1">RESULT</text>
+      <text x="1428" y="446" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">Consume Results</text>
+      <text x="1428" y="472" text-anchor="middle" fill="#475467" font-size="10">校验 task_id</text>
+      <text x="1428" y="492" text-anchor="middle" fill="#667085" font-size="9">成功 · 重试 · 终止</text>
+    </g>
+
+    <!-- Kafka connections to worker -->
+    <path d="M900 266 V306 H1165 V390" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="1032" y="298" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">produce fetch_tasks</text>
+    <path d="M976 266 V318 H1528 V378 H1428 V390" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="1260" y="310" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">consume crawl_results</text>
+
+    <!-- Redis cards -->
+    <g>
+      <rect x="72" y="760" width="274" height="178" rx="12" fill="#FFFFFF" stroke="#D0D5DD"/>
+      <text x="96" y="788" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">URL IDENTITY</text>
+      <text x="96" y="818" fill="#101828" font-size="16" font-weight="750">去重与任务事实</text>
+      <text x="96" y="847" fill="#475467" font-size="11">seen_urls</text>
+      <text x="96" y="870" fill="#475467" font-size="11">url_meta:{url_hash}</text>
+      <text x="96" y="904" fill="#667085" font-size="10">Canonical URL · 状态 · task_id</text>
+      <text x="96" y="922" fill="#667085" font-size="10">重试次数 · 最近错误 · 时间戳</text>
+    </g>
+
+    <g>
+      <rect x="376" y="760" width="274" height="178" rx="12" fill="#FFFFFF" stroke="#D0D5DD"/>
+      <text x="400" y="788" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">QUEUE STATE</text>
+      <text x="400" y="818" fill="#101828" font-size="16" font-weight="750">时间与 Domain 队列</text>
+      <text x="400" y="847" fill="#475467" font-size="11">delayed_urls</text>
+      <text x="400" y="870" fill="#475467" font-size="11">domain_ready:{domain}</text>
+      <text x="400" y="893" fill="#475467" font-size="11">active_domains</text>
+      <text x="400" y="922" fill="#667085" font-size="10">ZSET score：到期时间 / Ready 顺序 / Domain 权重</text>
+    </g>
+
+    <g>
+      <rect x="680" y="760" width="274" height="178" rx="12" fill="#FFFFFF" stroke="#A78BFA"/>
+      <text x="704" y="788" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">RATE &amp; ACTIVE</text>
+      <text x="704" y="818" fill="#101828" font-size="16" font-weight="750">Domain 速率与激活</text>
+      <text x="704" y="847" fill="#475467" font-size="11">domain_weights</text>
+      <text x="704" y="870" fill="#475467" font-size="11">domain_qps</text>
+      <text x="704" y="893" fill="#475467" font-size="11">token_bucket_state · domain_wakeup</text>
+      <text x="704" y="922" fill="#6941C6" font-size="10">active_domains · Policy 写入后在线执行</text>
+    </g>
+
+    <g>
+      <rect x="984" y="760" width="274" height="178" rx="12" fill="#FFFFFF" stroke="#FEC84B"/>
+      <text x="1008" y="788" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1.1">IN-FLIGHT</text>
+      <text x="1008" y="818" fill="#101828" font-size="16" font-weight="750">在途任务</text>
+      <text x="1008" y="847" fill="#475467" font-size="11">dispatched_urls</text>
+      <text x="1008" y="870" fill="#475467" font-size="11">task_id · dispatcher_id</text>
+      <text x="1008" y="904" fill="#667085" font-size="10">dispatched_at · 在途超时阈值</text>
+      <text x="1008" y="922" fill="#667085" font-size="10">超时任务由 Reclaim Loop 扫描</text>
+    </g>
+
+    <g>
+      <rect x="1288" y="760" width="240" height="178" rx="12" fill="#FFFFFF" stroke="#F97066"/>
+      <text x="1312" y="788" fill="#D92D20" font-size="9" font-weight="800" letter-spacing="1.1">TERMINAL</text>
+      <text x="1312" y="818" fill="#101828" font-size="16" font-weight="750">终止索引</text>
+      <text x="1312" y="847" fill="#475467" font-size="11">dead_urls</text>
+      <text x="1312" y="881" fill="#667085" font-size="10">不可重试失败</text>
+      <text x="1312" y="899" fill="#667085" font-size="10">超过结果重试上限</text>
+      <text x="1312" y="917" fill="#667085" font-size="10">超过派发回收上限</text>
+    </g>
+
+    <!-- Worker to Redis state lines -->
+    <path d="M223 518 V760" fill="none" stroke="#98A2B3" stroke-width="2.5" marker-end="url(#arrow-gray)"/>
+    <path d="M537 518 V760" fill="none" stroke="#98A2B3" stroke-width="2.5" marker-end="url(#arrow-gray)"/>
+    <path d="M851 518 V760" fill="none" stroke="#98A2B3" stroke-width="2.5" marker-end="url(#arrow-gray)"/>
+    <path d="M1165 518 V760" fill="none" stroke="#98A2B3" stroke-width="2.5" marker-end="url(#arrow-gray)"/>
+    <path d="M1428 518 V760" fill="none" stroke="#98A2B3" stroke-width="2.5" marker-end="url(#arrow-gray)"/>
+
+    <rect x="260" y="710" width="250" height="30" rx="15" fill="#FFFFFF" stroke="#D0D5DD"/>
+    <text x="385" y="730" text-anchor="middle" fill="#475467" font-size="10" font-weight="750">Lua / Transaction · 原子迁移</text>
+
+    <!-- Outcome cards: separate layer, no connector crosses a module -->
+    <g>
+      <rect x="72" y="1054" width="344" height="78" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <circle cx="100" cy="1082" r="9" fill="#12B76A"/>
+      <text x="120" y="1087" fill="#101828" font-size="14" font-weight="750">成功 → DONE</text>
+      <text x="100" y="1113" fill="#667085" font-size="10">发现链接重新进入 Normalize / Submit</text>
+    </g>
+
+    <g>
+      <rect x="442" y="1054" width="344" height="78" rx="12" fill="#FFFFFF" stroke="#FEC84B" stroke-width="2"/>
+      <circle cx="470" cy="1082" r="9" fill="#F59E0B"/>
+      <text x="490" y="1087" fill="#101828" font-size="14" font-weight="750">瞬时失败 → READY</text>
+      <text x="470" y="1113" fill="#667085" font-size="10">retry_count + 1，匹配 task_id 后释放</text>
+    </g>
+
+    <g>
+      <rect x="812" y="1054" width="344" height="78" rx="12" fill="#FFFFFF" stroke="#F97066" stroke-width="2"/>
+      <circle cx="840" cy="1082" r="9" fill="#F04438"/>
+      <text x="860" y="1087" fill="#101828" font-size="14" font-weight="750">永久失败 → DEAD</text>
+      <text x="840" y="1113" fill="#667085" font-size="10">不可重试，或超过结果重试上限</text>
+    </g>
+
+    <g>
+      <rect x="1182" y="1054" width="346" height="78" rx="12" fill="#FFFFFF" stroke="#98A2B3" stroke-width="2"/>
+      <circle cx="1210" cy="1082" r="9" fill="#98A2B3"/>
+      <text x="1230" y="1087" fill="#101828" font-size="14" font-weight="750">派发超时 → READY / DEAD</text>
+      <text x="1210" y="1113" fill="#667085" font-size="10">Reclaim Loop 按超时与回收上限决策</text>
+    </g>
+  </g>
+</svg>

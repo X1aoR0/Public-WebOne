@@ -1,0 +1,84 @@
+name: webone-ecs3
+
+services:
+  fetcher:
+    image: ${WEBONE_FETCHER_IMAGE:-webone-fetcher:ecs3}
+    env_file:
+      - ${WEBONE_ECS3_ENV_FILE:-.env.ecs3}
+    environment:
+      WEBONE_ENV: ecs3
+      WEBONE_FETCHER_BACKEND: aiohttp
+      WEBONE_KAFKA_BOOTSTRAP: ${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_KAFKA_VPC_PORT:-29092}
+      WEBONE_FETCH_TASKS_TOPIC: ${WEBONE_FETCH_TASKS_TOPIC:-fetch_tasks}
+      WEBONE_CRAWL_RESULTS_TOPIC: ${WEBONE_CRAWL_RESULTS_TOPIC:-crawl_results}
+      WEBONE_FETCHER_GROUP_ID: ${WEBONE_FETCHER_GROUP_ID:-webone-fetcher-worker}
+      WEBONE_FETCHER_CLIENT_ID: ${WEBONE_FETCHER_CLIENT_ID:-webone-fetcher-ecs3}
+      WEBONE_FETCHER_TIMEOUT_SECONDS: ${WEBONE_FETCHER_TIMEOUT_SECONDS:-3}
+      WEBONE_FETCH_TIMEOUT_SECONDS: ${WEBONE_FETCH_TIMEOUT_SECONDS:-90}
+      WEBONE_PLAYWRIGHT_CONCURRENCY: ${WEBONE_PLAYWRIGHT_CONCURRENCY:-1}
+      WEBONE_IDENTITY_SERVICE_URL: http://${WEBONE_ECS2_VPC_IP:?set WEBONE_ECS2_VPC_IP}:${WEBONE_IDENTITY_API_PORT:-18080}
+      WEBONE_STORAGE_BACKEND: minio
+      WEBONE_OBJECT_ENDPOINT: ${WEBONE_ECS2_VPC_IP:?set WEBONE_ECS2_VPC_IP}:${WEBONE_MINIO_API_PORT:-9000}
+      WEBONE_OBJECT_BUCKET: ${WEBONE_OBJECT_BUCKET:-webone}
+      WEBONE_OBJECT_ROOT_PREFIX: ${WEBONE_OBJECT_ROOT_PREFIX:-raw}
+      WEBONE_OBJECT_SECURE: "false"
+      WEBONE_FETCHER_LOG_PATH: /var/log/webone/fetcher.jsonl
+      WEBONE_ZHIHU_HEADLESS: "true"
+    volumes:
+      - ${WEBONE_LOG_DIR:-/opt/webone/logs}:/var/log/webone
+    init: true
+    shm_size: 1gb
+    command:
+      - worker-loop
+      - --batch-size
+      - ${WEBONE_FETCHER_BATCH_SIZE:-2}
+      - --concurrency
+      - ${WEBONE_FETCHER_CONCURRENCY:-1}
+      - --idle-sleep-seconds
+      - "1"
+    restart: unless-stopped
+
+  # ECS3 业务日志与主机资源 Agent。独立启动 vector 不会重建已扩容的 Fetcher。
+  vector:
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector-ecs3
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-ecs3}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_CLICKHOUSE_VPC_PORT:-8123}
+      WEBONE_CLICKHOUSE_DATABASE: ${WEBONE_CLICKHOUSE_DATABASE:-webone_observability}
+      WEBONE_CLICKHOUSE_USER: ${WEBONE_CLICKHOUSE_USER:-webone}
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_CLICKHOUSE_PASSWORD:?set WEBONE_CLICKHOUSE_PASSWORD}
+      PROCFS_ROOT: /host/proc
+      SYSFS_ROOT: /host/sys
+      HOST_PROC: /host/proc
+      HOST_SYS: /host/sys
+      HOST_ETC: /host/root/etc
+    volumes:
+      - ../observability/vector/vector.toml:/etc/vector/vector.toml:ro
+      - ${WEBONE_LOG_DIR:-/opt/webone/logs}:/var/log/webone:ro
+      - ${WEBONE_DATA_DIR:-/data/webone}/vector:/var/lib/vector
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+      - /data:/host/data:ro
+    ports:
+      - "${WEBONE_ECS3_VPC_IP:?set WEBONE_ECS3_VPC_IP}:${WEBONE_VECTOR_HEALTH_PORT:-8686}:8686"
+      - "${WEBONE_ECS3_VPC_IP:?set WEBONE_ECS3_VPC_IP}:${WEBONE_VECTOR_METRICS_PORT:-9598}:9598"
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "vector",
+          "validate",
+          "--dangerously-allow-env-var-interpolation",
+          "--skip-healthchecks",
+          "/etc/vector/vector.toml"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped

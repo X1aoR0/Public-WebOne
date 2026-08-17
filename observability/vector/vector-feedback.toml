@@ -1,0 +1,59 @@
+# Flink domain_feedback 的独立采集器。仅在 Kafka 可达的环境启动。
+data_dir = "/var/lib/vector-feedback"
+
+[sources.domain_feedback]
+type = "kafka"
+bootstrap_servers = "${WEBONE_KAFKA_BOOTSTRAP}"
+group_id = "${WEBONE_OBSERVABILITY_KAFKA_GROUP_ID}"
+topics = ["${WEBONE_DOMAIN_FEEDBACK_TOPIC}"]
+auto_offset_reset = "earliest"
+
+[transforms.transport_feedback_only]
+type = "filter"
+inputs = ["domain_feedback"]
+condition = '''
+payload = parse_json!(string!(.message))
+exists(payload.metrics)
+'''
+
+[transforms.prepare_domain_quality]
+type = "remap"
+inputs = ["transport_feedback_only"]
+source = '''
+payload = parse_json!(string!(.message))
+metrics = object!(payload.metrics)
+
+.window_start = from_unix_timestamp!(to_int!(metrics.window_start), unit: "milliseconds")
+.window_end = from_unix_timestamp!(to_int!(metrics.window_end), unit: "milliseconds")
+.domain = to_string(payload.domain) ?? ""
+.health_state = to_string(payload.health_state) ?? ""
+.reason = to_string(payload.reason) ?? ""
+.total_count = to_int(metrics.total_count) ?? 0
+.success_count = to_int(metrics.success_count) ?? 0
+.timeout_count = to_int(metrics.timeout_count) ?? 0
+.http_4xx_count = (to_int(metrics."403_count") ?? 0) + (to_int(metrics."429_count") ?? 0) + (to_int(metrics.other_4xx_count) ?? 0)
+.http_5xx_count = to_int(metrics."5xx_count") ?? 0
+.avg_latency_ms = to_float(metrics.avg_latency_ms) ?? 0.0
+.max_latency_ms = to_int(metrics.max_latency_ms) ?? 0
+.success_rate = to_float(metrics.success_rate) ?? 0.0
+.timeout_rate = to_float(metrics.timeout_rate) ?? 0.0
+.quota_multiplier = to_float(payload.suggested_qps_multiplier) ?? 1.0
+.consecutive_bad_windows = to_int(payload.consecutive_bad_windows) ?? 0
+'''
+
+[sinks.clickhouse_domain_quality]
+type = "clickhouse"
+inputs = ["prepare_domain_quality"]
+endpoint = "${WEBONE_CLICKHOUSE_ENDPOINT}"
+database = "${WEBONE_CLICKHOUSE_DATABASE}"
+table = "domain_quality_metrics"
+auth.strategy = "basic"
+auth.user = "${WEBONE_CLICKHOUSE_USER}"
+auth.password = "${WEBONE_CLICKHOUSE_PASSWORD}"
+skip_unknown_fields = true
+compression = "gzip"
+buffer.type = "disk"
+buffer.max_size = 536870912
+buffer.when_full = "block"
+batch.max_events = 500
+batch.timeout_secs = 1

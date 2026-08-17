@@ -1,0 +1,87 @@
+# Docker 基础组件日志是按需排障数据，默认不启动采集。
+data_dir = "/var/lib/vector-infra"
+
+[sources.infra_docker_logs]
+type = "docker_logs"
+include_containers = [
+  "webone-redis",
+  "webone-redpanda",
+  "webone-redpanda-console",
+  "webone-clickhouse",
+  "webone-dashboard",
+  "webone-minio",
+  "webone-stream",
+]
+
+[transforms.prepare_infra_logs]
+type = "remap"
+inputs = ["infra_docker_logs"]
+source = '''
+container_name = to_string(.container_name) ?? "unknown"
+image = to_string(.image) ?? ""
+stream = to_string(.stream) ?? ""
+raw_message = strip_whitespace(to_string(.message) ?? "")
+
+.ts = .timestamp
+.node = get_env_var("WEBONE_NODE_NAME") ?? "unknown"
+.level = "INFO"
+.event = "container_log"
+.trace_id = ""
+.url_hash = ""
+.normalized_url = ""
+.domain = ""
+.error_type = ""
+.message = raw_message
+
+if container_name == "webone-redis" {
+  .service = "infra-redis"
+} else if container_name == "webone-redpanda" {
+  .service = "infra-redpanda"
+} else if container_name == "webone-redpanda-console" {
+  .service = "infra-redpanda-console"
+} else if container_name == "webone-clickhouse" {
+  .service = "infra-clickhouse"
+} else if container_name == "webone-dashboard" {
+  .service = "infra-dashboard"
+} else if container_name == "webone-minio" {
+  .service = "infra-minio"
+} else if container_name == "webone-stream" {
+  .service = "infra-stream"
+} else {
+  .service = "infra"
+}
+
+level_match, level_err = parse_regex(raw_message, r'(?i)(?<level>\\b(error|warn|warning|info|debug|trace|fatal)\\b)')
+if level_err == null && exists(level_match.level) {
+  level = upcase(to_string(level_match.level))
+  if level == "WARNING" {
+    .level = "WARN"
+  } else {
+    .level = level
+  }
+}
+
+.attrs = encode_json({
+  "log_kind": "infrastructure",
+  "container_name": container_name,
+  "image": image,
+  "stream": stream
+})
+'''
+
+[sinks.clickhouse_infra_logs]
+type = "clickhouse"
+inputs = ["prepare_infra_logs"]
+endpoint = "${WEBONE_CLICKHOUSE_ENDPOINT}"
+database = "${WEBONE_CLICKHOUSE_DATABASE}"
+table = "service_logs"
+auth.strategy = "basic"
+auth.user = "${WEBONE_CLICKHOUSE_USER}"
+auth.password = "${WEBONE_CLICKHOUSE_PASSWORD}"
+skip_unknown_fields = true
+compression = "gzip"
+buffer.type = "disk"
+buffer.max_size = 536870912
+buffer.when_full = "block"
+batch.max_events = 500
+batch.timeout_secs = 1

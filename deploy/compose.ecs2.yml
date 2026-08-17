@@ -1,0 +1,268 @@
+name: webone-ecs2
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: webone-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${WEBONE_MYSQL_ROOT_PASSWORD:?set WEBONE_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${WEBONE_POLICY_MYSQL_DATABASE:-webone_policy}
+      MYSQL_USER: ${WEBONE_MYSQL_USER:-webone}
+      MYSQL_PASSWORD: ${WEBONE_MYSQL_PASSWORD:?set WEBONE_MYSQL_PASSWORD}
+      WEBONE_POLICY_MYSQL_DATABASE: ${WEBONE_POLICY_MYSQL_DATABASE:-webone_policy}
+      WEBONE_IDENTITY_MYSQL_DATABASE: ${WEBONE_IDENTITY_MYSQL_DATABASE:-webone_indentity}
+    ports:
+      # 本地开发机需要直连。ECS2 安全组必须只允许开发机公网 IP 访问该端口。
+      - "${WEBONE_MYSQL_PORT:-3306}:3306"
+    volumes:
+      - ${WEBONE_DATA_DIR:-/data/webone}/mysql:/var/lib/mysql
+      - ./mysql/init-databases.sh:/docker-entrypoint-initdb.d/001-webone-databases.sh:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -u root -p\"$${MYSQL_ROOT_PASSWORD}\" --silent"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    container_name: webone-minio
+    command:
+      - server
+      - /data
+      - --address
+      - ":9000"
+      - --console-address
+      - ":9001"
+    environment:
+      MINIO_ROOT_USER: ${WEBONE_MINIO_ROOT_USER:-root}
+      MINIO_ROOT_PASSWORD: ${WEBONE_MINIO_ROOT_PASSWORD:?set WEBONE_MINIO_ROOT_PASSWORD}
+    ports:
+      - "${WEBONE_MINIO_API_PORT:-9000}:9000"
+      - "${WEBONE_MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - ${WEBONE_DATA_DIR:-/data/webone}/minio:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: webone-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mc alias set webone-local http://minio:9000 ${WEBONE_MINIO_ROOT_USER:-root} ${WEBONE_MINIO_ROOT_PASSWORD:?set WEBONE_MINIO_ROOT_PASSWORD}
+        mc mb --ignore-existing webone-local/${WEBONE_OBJECT_BUCKET:-webone}
+        mc anonymous set none webone-local/${WEBONE_OBJECT_BUCKET:-webone}
+
+  identity:
+    build:
+      context: ..
+      dockerfile: indentity/Dockerfile
+    image: webone-indentity:local
+    container_name: webone-indentity
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      WEBONE_MYSQL_HOST: mysql
+      WEBONE_MYSQL_PORT: "3306"
+      WEBONE_MYSQL_USER: ${WEBONE_MYSQL_USER:-webone}
+      WEBONE_MYSQL_PASSWORD: ${WEBONE_MYSQL_PASSWORD:?set WEBONE_MYSQL_PASSWORD}
+      WEBONE_IDENTITY_MYSQL_DATABASE: ${WEBONE_IDENTITY_MYSQL_DATABASE:-webone_indentity}
+      WEBONE_IDENTITY_API_TOKEN: ${WEBONE_IDENTITY_API_TOKEN:?set WEBONE_IDENTITY_API_TOKEN}
+    ports:
+      - "${WEBONE_IDENTITY_API_PORT:-18080}:18080"
+    restart: unless-stopped
+
+  # Flink 实时质量反馈作业(mini-cluster 单进程)。
+  # 部署在 ECS2，跨 VPC 内网连接 ECS1 的 Redpanda。
+  # 消费 crawl_results,按 domain 聚合,写 domain_feedback 供 Frontier 消费。
+  stream:
+    build:
+      context: ..
+      dockerfile: stream/Dockerfile
+    image: webone-stream:local
+    container_name: webone-stream
+    environment:
+      WEBONE_ENV: ecs
+      # 走 ECS1 内网 VPC listener；需要 ECS1 Redpanda 暴露 VPC advertised。
+      WEBONE_KAFKA_BOOTSTRAP: ${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_KAFKA_VPC_PORT:-29092}
+      WEBONE_CRAWL_RESULTS_TOPIC: ${WEBONE_CRAWL_RESULTS_TOPIC:-crawl_results}
+      WEBONE_DOMAIN_FEEDBACK_TOPIC: ${WEBONE_DOMAIN_FEEDBACK_TOPIC:-domain_feedback}
+      WEBONE_STREAM_GROUP_ID: ${WEBONE_STREAM_GROUP_ID:-webone-stream}
+      WEBONE_STREAM_SINK: kafka
+      WEBONE_STREAM_WINDOW_SECONDS: ${WEBONE_STREAM_WINDOW_SECONDS:-300}
+      WEBONE_STREAM_WATERMARK_OUT_OF_ORDERNESS_SECONDS: ${WEBONE_STREAM_WATERMARK_OUT_OF_ORDERNESS_SECONDS:-60}
+      WEBONE_STREAM_PARALLELISM: ${WEBONE_STREAM_PARALLELISM:-1}
+      WEBONE_STREAM_HEALTH_PORT: ${WEBONE_STREAM_HEALTH_PORT:-18081}
+    ports:
+      - "${WEBONE_STREAM_HEALTH_PORT:-18081}:18081"
+    restart: unless-stopped
+
+  # Spark Tasks 离线批作业,默认不随 up 启动。
+  # 用 profiles 隔离:需要聚合某个分区或补跑批任务时显式 run,跑完退出,不做常驻。
+  #
+  # 触发示例(批处理 date=2026-08-09/hour=03,并开启三类反馈):
+  #   docker compose --env-file deploy/.env.ecs2 -f deploy/compose.ecs2.yml \
+  #     run --rm spark-tasks \
+  #     --metadata-input s3a://webone/raw/crawl/date=2026-08-09/hour=03/meta \
+  #     --body-input     s3a://webone/raw/crawl/date=2026-08-09/hour=03/html \
+  #     --output         s3a://webone/silver/basic_text/run=2026-08-09T03 \
+  #     --domain-quality-enabled true \
+  #     --seed-candidate-enabled true \
+  #     --seed-freshness-enabled true \
+  #     --feedback-window-end-ms 1780003600000
+  #
+  # seed-freshness 的 JDBC/账号/密码已由下方 environment 预置为 ECS1 policy MySQL,
+  # 无需在命令行重复传;只在需要覆盖时才显式加 --seed-freshness-jdbc-url 等参数。
+  #
+  # 分区也可以改用 WEBONE_CLEANER_METADATA_INPUT / _BODY_INPUT / _OUTPUT 环境变量传入。
+  spark-tasks:
+    profiles: ["spark-tasks"]
+    build:
+      context: ..
+      dockerfile: spark-tasks/Dockerfile
+    image: ${WEBONE_SPARK_TASKS_IMAGE:-webone-spark-tasks:local}
+    container_name: webone-spark-tasks
+    environment:
+      # s3a 读写 MinIO:容器内网直连 minio service,不走公网。
+      WEBONE_MINIO_ENDPOINT: http://minio:9000
+      WEBONE_MINIO_ACCESS_KEY: ${WEBONE_MINIO_ROOT_USER:-root}
+      WEBONE_MINIO_SECRET_KEY: ${WEBONE_MINIO_ROOT_PASSWORD:?set WEBONE_MINIO_ROOT_PASSWORD}
+      WEBONE_CLEANER_MASTER: ${WEBONE_CLEANER_MASTER:-local[*]}
+      WEBONE_CLEANER_MAIN_CLASS: ${WEBONE_CLEANER_MAIN_CLASS:-webone.cleaner.CleanerJob}
+      # 反馈事件走 ECS1 VPC Kafka listener,和 stream 一致。
+      WEBONE_CLEANER_FEEDBACK_KAFKA_BOOTSTRAP: ${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_KAFKA_VPC_PORT:-29092}
+      WEBONE_CLEANER_DOMAIN_QUALITY_TOPIC: ${WEBONE_DOMAIN_FEEDBACK_TOPIC:-domain_feedback}
+      WEBONE_CLEANER_SEED_CANDIDATE_TOPIC: ${WEBONE_CLEANER_SEED_CANDIDATE_TOPIC:-cleaner_seed_candidate}
+      WEBONE_CLEANER_SEED_FRESHNESS_TOPIC: ${WEBONE_CLEANER_SEED_FRESHNESS_TOPIC:-cleaner_seed_freshness}
+      # seed freshness 查询 Policy Controller 的 seed_url。该库在 ECS1 的 MySQL,
+      # 不是 ECS2 本机 MySQL,所以走 ECS1 VPC 地址 + ECS1 policy MySQL 凭证。
+      WEBONE_CLEANER_SEED_FRESHNESS_JDBC_URL: jdbc:mysql://${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_POLICY_MYSQL_VPC_PORT:-3306}/${WEBONE_POLICY_MYSQL_DATABASE:-webone_policy}
+      WEBONE_CLEANER_SEED_FRESHNESS_MYSQL_USER: ${WEBONE_POLICY_MYSQL_USER:-webone}
+      WEBONE_CLEANER_SEED_FRESHNESS_MYSQL_PASSWORD: ${WEBONE_POLICY_MYSQL_PASSWORD:?set WEBONE_POLICY_MYSQL_PASSWORD}
+      # 分区路径:可用环境变量预设,也可在 run 后面用 --metadata-input 等参数覆盖。
+      WEBONE_CLEANER_METADATA_INPUT: ${WEBONE_CLEANER_METADATA_INPUT:-}
+      WEBONE_CLEANER_BODY_INPUT: ${WEBONE_CLEANER_BODY_INPUT:-}
+      WEBONE_CLEANER_OUTPUT: ${WEBONE_CLEANER_OUTPUT:-}
+      # LLM review batch 输入/输出；使用时设置 WEBONE_CLEANER_MAIN_CLASS=webone.cleaner.LlmReviewBatchJob。
+      WEBONE_LLM_REVIEW_INPUT: ${WEBONE_LLM_REVIEW_INPUT:-}
+      WEBONE_LLM_REVIEW_OUTPUT: ${WEBONE_LLM_REVIEW_OUTPUT:-}
+      WEBONE_LLM_REVIEW_DOMAIN_QUALITY_ENABLED: ${WEBONE_LLM_REVIEW_DOMAIN_QUALITY_ENABLED:-true}
+
+  # Cleaner Service 常驻语料准入服务：消费 crawl_results，抽取正文，调用 LLM 评审，
+  # 并把 extracted_text / llm_review / training_text 等事实表写入 MinIO。
+  # 当前为骨架，默认不随 up 启动。
+  cleaner-service:
+    profiles: ["cleaner-service"]
+    build:
+      context: ..
+      dockerfile: cleaner-service/Dockerfile
+    image: ${WEBONE_CLEANER_SERVICE_IMAGE:-webone-cleaner-service:local}
+    container_name: webone-cleaner-service
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      WEBONE_ENV: ecs2
+      WEBONE_KAFKA_BOOTSTRAP: ${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_KAFKA_VPC_PORT:-29092}
+      WEBONE_CRAWL_RESULTS_TOPIC: ${WEBONE_CRAWL_RESULTS_TOPIC:-crawl_results}
+      WEBONE_CLEANER_SERVICE_GROUP_ID: ${WEBONE_CLEANER_SERVICE_GROUP_ID:-webone-cleaner-service}
+      WEBONE_OBJECT_ENDPOINT: minio:9000
+      WEBONE_OBJECT_BUCKET: ${WEBONE_OBJECT_BUCKET:-webone}
+      WEBONE_OBJECT_ACCESS_KEY: ${WEBONE_MINIO_ROOT_USER:-root}
+      WEBONE_OBJECT_SECRET_KEY: ${WEBONE_MINIO_ROOT_PASSWORD:?set WEBONE_MINIO_ROOT_PASSWORD}
+      WEBONE_OBJECT_SECURE: "false"
+      WEBONE_LLM_BASE_URL: ${WEBONE_LLM_BASE_URL:-https://api.deepseek.com}
+      WEBONE_LLM_MODEL: ${WEBONE_LLM_MODEL:-deepseek-v4-pro}
+      WEBONE_LLM_API_KEY: ${WEBONE_LLM_API_KEY:-}
+      WEBONE_CLEANER_SERVICE_LOG_PATH: /var/log/webone/cleaner-service.jsonl
+      WEBONE_CLEANER_HEALTH_BIND_HOST: 0.0.0.0
+      WEBONE_CLEANER_HEALTH_PORT: ${WEBONE_CLEANER_HEALTH_PORT:-18084}
+    volumes:
+      - ${WEBONE_LOG_DIR:-/data/webone/logs}:/var/log/webone
+    ports:
+      # 仅绑定 ECS2 VPC 私网 IP，供 ECS1 Dashboard 主动探测 cleaner-service。
+      - "${WEBONE_ECS2_VPC_IP:?set WEBONE_ECS2_VPC_IP}:${WEBONE_CLEANER_HEALTH_PORT:-18084}:18084"
+    restart: unless-stopped
+
+  # ECS2 本机业务日志 Agent：读取 /opt/webone/logs/*.jsonl，经 VPC 写入 ECS1 ClickHouse。
+  vector:
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector-ecs2
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-ecs2}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_CLICKHOUSE_VPC_PORT:-8123}
+      WEBONE_CLICKHOUSE_DATABASE: ${WEBONE_CLICKHOUSE_DATABASE:-webone_observability}
+      WEBONE_CLICKHOUSE_USER: ${WEBONE_CLICKHOUSE_USER:-webone}
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_CLICKHOUSE_PASSWORD:?set WEBONE_CLICKHOUSE_PASSWORD}
+      PROCFS_ROOT: /host/proc
+      SYSFS_ROOT: /host/sys
+      HOST_PROC: /host/proc
+      HOST_SYS: /host/sys
+      HOST_ETC: /host/root/etc
+    volumes:
+      - ../observability/vector/vector.toml:/etc/vector/vector.toml:ro
+      - ${WEBONE_LOG_DIR:-/data/webone/logs}:/var/log/webone:ro
+      - ${WEBONE_DATA_DIR:-/data/webone}/vector:/var/lib/vector
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+      - /data:/host/data:ro
+    ports:
+      # 仅绑定 ECS2 VPC 私网 IP，供 ECS1 Dashboard 主动探测 Agent。
+      - "${WEBONE_ECS2_VPC_IP:?set WEBONE_ECS2_VPC_IP}:${WEBONE_VECTOR_HEALTH_PORT:-8686}:8686"
+      # 仅供 ECS1 Dashboard 通过 VPC 拉取主机指标。
+      - "${WEBONE_ECS2_VPC_IP:?set WEBONE_ECS2_VPC_IP}:${WEBONE_VECTOR_METRICS_PORT:-9598}:9598"
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "vector",
+          "validate",
+          "--dangerously-allow-env-var-interpolation",
+          "--skip-healthchecks",
+          "/etc/vector/vector.toml"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # 按需采集 ECS2 Docker 基础组件日志，默认关闭。
+  vector-infra:
+    profiles: ["infra-logs"]
+    image: timberio/vector:nightly-2026-07-29-alpine
+    container_name: webone-vector-infra-ecs2
+    environment:
+      WEBONE_NODE_NAME: ${WEBONE_NODE_NAME:-ecs2}
+      WEBONE_CLICKHOUSE_ENDPOINT: http://${WEBONE_ECS1_VPC_IP:?set WEBONE_ECS1_VPC_IP}:${WEBONE_CLICKHOUSE_VPC_PORT:-8123}
+      WEBONE_CLICKHOUSE_DATABASE: ${WEBONE_CLICKHOUSE_DATABASE:-webone_observability}
+      WEBONE_CLICKHOUSE_USER: ${WEBONE_CLICKHOUSE_USER:-webone}
+      WEBONE_CLICKHOUSE_PASSWORD: ${WEBONE_CLICKHOUSE_PASSWORD:?set WEBONE_CLICKHOUSE_PASSWORD}
+    volumes:
+      - ../observability/vector/vector-infra.toml:/etc/vector/vector.toml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ${WEBONE_DATA_DIR:-/data/webone}/vector-infra:/var/lib/vector-infra
+    command:
+      - --dangerously-allow-env-var-interpolation
+      - --config
+      - /etc/vector/vector.toml
+    restart: unless-stopped

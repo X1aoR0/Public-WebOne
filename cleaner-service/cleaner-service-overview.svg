@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title description">
+  <title id="title">WebOne Cleaner Service overview</title>
+  <desc id="description">Cleaner Service 从 Kafka 消费抓取结果，执行确定性抽样、本地准入、正文准备、LLM 评审，写入 MinIO 后提交 Offset。</desc>
+
+  <defs>
+    <marker id="blue-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#2563EB"/>
+    </marker>
+    <marker id="green-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#12B76A"/>
+    </marker>
+    <marker id="orange-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#F59E0B"/>
+    </marker>
+    <marker id="red-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#F04438"/>
+    </marker>
+    <filter id="card-shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="4" stdDeviation="7" flood-color="#101828" flood-opacity="0.07"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="900" rx="28" fill="#F7F8FA"/>
+
+  <g font-family="Inter, Noto Sans SC, Arial, sans-serif">
+    <text x="56" y="54" fill="#101828" font-size="28" font-weight="750">WebOne Cleaner Service · 逐文档语料准入</text>
+    <text x="56" y="82" fill="#667085" font-size="13">确定性抽样控制成本，本地规则快速拒绝，LLM 负责正文抽取与质量判断</text>
+
+    <g transform="translate(1212 48)">
+      <circle cx="0" cy="0" r="5" fill="#2563EB"/>
+      <text x="14" y="4" fill="#475467" font-size="11">主处理链</text>
+      <circle cx="108" cy="0" r="5" fill="#12B76A"/>
+      <text x="122" y="4" fill="#475467" font-size="11">持久化成功</text>
+      <circle cx="234" cy="0" r="5" fill="#F59E0B"/>
+      <text x="248" y="4" fill="#475467" font-size="11">跳过 / 本地拒绝</text>
+    </g>
+
+    <!-- Layer backgrounds -->
+    <rect x="40" y="112" width="1520" height="146" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="142" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">BOUNDARY · 事件输入、Raw Object 与外部 LLM</text>
+
+    <rect x="40" y="282" width="1520" height="292" rx="18" fill="#EFF4FF" stroke="#D1E0FF"/>
+    <text x="64" y="314" fill="#2563EB" font-size="10" font-weight="800" letter-spacing="1.6">CLEANER PIPELINE · 单条消息同步处理，成功后才提交 Kafka Offset</text>
+
+    <rect x="40" y="598" width="1520" height="244" rx="18" fill="#F2F4F7" stroke="#E4E7EC"/>
+    <text x="64" y="630" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">OUTCOMES · 写入、跳过与失败语义</text>
+
+    <!-- Main connectors, drawn before cards -->
+    <line x1="300" y1="406" x2="332" y2="406" stroke="#2563EB" stroke-width="3" marker-end="url(#blue-arrow)"/>
+    <line x1="566" y1="406" x2="598" y2="406" stroke="#2563EB" stroke-width="3" marker-end="url(#blue-arrow)"/>
+    <line x1="832" y1="406" x2="864" y2="406" stroke="#2563EB" stroke-width="3" marker-end="url(#blue-arrow)"/>
+    <line x1="1098" y1="406" x2="1130" y2="406" stroke="#2563EB" stroke-width="3" marker-end="url(#blue-arrow)"/>
+    <line x1="1364" y1="406" x2="1396" y2="406" stroke="#2563EB" stroke-width="3" marker-end="url(#blue-arrow)"/>
+
+    <path d="M70 200 H24 V406 H66" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#blue-arrow)"/>
+    <text x="36" y="388" fill="#2563EB" font-size="9" font-weight="750">poll</text>
+
+    <path d="M844 200 H1112 V334 H981 V352" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#blue-arrow)"/>
+    <text x="978" y="192" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="750">read body_path</text>
+
+    <path d="M1244 352 V270 H1405 V234" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#blue-arrow)"/>
+    <text x="1324" y="262" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="750">review request</text>
+
+    <!-- Boundary cards -->
+    <g filter="url(#card-shadow)">
+      <rect x="70" y="166" width="226" height="68" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="183" y="189" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">EVENT INPUT</text>
+      <text x="183" y="214" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">Kafka crawl_results</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      <rect x="580" y="166" width="264" height="68" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="712" y="189" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">RAW STORAGE</text>
+      <text x="712" y="214" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">MinIO Raw Body</text>
+    </g>
+
+    <g filter="url(#card-shadow)">
+      <rect x="1274" y="166" width="262" height="68" rx="12" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="1405" y="189" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">MODEL API</text>
+      <text x="1405" y="214" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">OpenAI-compatible LLM</text>
+    </g>
+
+    <!-- Pipeline cards -->
+    <g>
+      <rect x="66" y="352" width="234" height="108" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="183" y="377" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">CONSUME</text>
+      <text x="183" y="404" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">Parse Event</text>
+      <text x="183" y="428" text-anchor="middle" fill="#475467" font-size="10">CrawlResultRef</text>
+      <text x="183" y="447" text-anchor="middle" fill="#667085" font-size="9">JSON / required URL projection</text>
+    </g>
+
+    <g>
+      <rect x="332" y="352" width="234" height="108" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="449" y="377" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">COST CONTROL</text>
+      <text x="449" y="404" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">Deterministic Sample</text>
+      <text x="449" y="428" text-anchor="middle" fill="#475467" font-size="10">Priority Domain = 1</text>
+      <text x="449" y="447" text-anchor="middle" fill="#667085" font-size="9">url_hash mod sample_rate</text>
+    </g>
+
+    <g>
+      <rect x="598" y="352" width="234" height="108" rx="12" fill="#FFFFFF" stroke="#FEC84B" stroke-width="2"/>
+      <text x="715" y="377" text-anchor="middle" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1.1">LOCAL ADMISSION</text>
+      <text x="715" y="404" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">Fast Reject</text>
+      <text x="715" y="428" text-anchor="middle" fill="#475467" font-size="10">status_code == 200</text>
+      <text x="715" y="447" text-anchor="middle" fill="#667085" font-size="9">body_path exists</text>
+    </g>
+
+    <g>
+      <rect x="864" y="352" width="234" height="108" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="981" y="377" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">PREPARE</text>
+      <text x="981" y="404" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">Visible Text</text>
+      <text x="981" y="428" text-anchor="middle" fill="#475467" font-size="10">HTMLParser · hidden removal</text>
+      <text x="981" y="447" text-anchor="middle" fill="#667085" font-size="9">title · blocks · metadata</text>
+    </g>
+
+    <g>
+      <rect x="1130" y="352" width="234" height="108" rx="12" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <text x="1247" y="377" text-anchor="middle" fill="#C3B5FD" font-size="9" font-weight="800" letter-spacing="1.1">QUALITY REVIEW</text>
+      <text x="1247" y="404" text-anchor="middle" fill="#FFFFFF" font-size="16" font-weight="750">LLM Review</text>
+      <text x="1247" y="428" text-anchor="middle" fill="#D0D5DD" font-size="10">decision · page_type · score</text>
+      <text x="1247" y="447" text-anchor="middle" fill="#98A2B3" font-size="9">training_text · confidence</text>
+    </g>
+
+    <g>
+      <rect x="1396" y="352" width="138" height="108" rx="12" fill="#ECFDF3" stroke="#32D583" stroke-width="2"/>
+      <text x="1465" y="377" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">SINK</text>
+      <text x="1465" y="404" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">MinIO</text>
+      <text x="1465" y="427" text-anchor="middle" fill="#101828" font-size="13" font-weight="750">llm_review</text>
+      <text x="1465" y="447" text-anchor="middle" fill="#667085" font-size="9">date / hour / hash</text>
+    </g>
+
+    <!-- Pipeline rule bar -->
+    <rect x="66" y="490" width="1468" height="54" rx="12" fill="#FFFFFF" stroke="#D0D5DD"/>
+    <circle cx="96" cy="517" r="8" fill="#12B76A"/>
+    <text x="116" y="521" fill="#101828" font-size="12" font-weight="750">Offset commit rule</text>
+    <text x="252" y="521" fill="#475467" font-size="11">sample skip 直接提交；Review 路径必须在 MinIO 写入成功后同步提交；解析或处理失败不提交。</text>
+
+    <!-- Outcome cards, no crossing connectors -->
+    <g>
+      <rect x="72" y="666" width="338" height="122" rx="12" fill="#FFFFFF" stroke="#98A2B3" stroke-width="2"/>
+      <circle cx="102" cy="699" r="9" fill="#98A2B3"/>
+      <text x="124" y="704" fill="#101828" font-size="14" font-weight="750">Sample Skip</text>
+      <text x="102" y="735" fill="#667085" font-size="10">未命中确定性抽样</text>
+      <text x="102" y="755" fill="#667085" font-size="10">不读取 Body · 不调用 LLM</text>
+      <text x="102" y="775" fill="#067647" font-size="10" font-weight="750">Commit Offset · 不写 Review</text>
+    </g>
+
+    <g>
+      <rect x="442" y="666" width="338" height="122" rx="12" fill="#FFFFFF" stroke="#FEC84B" stroke-width="2"/>
+      <circle cx="472" cy="699" r="9" fill="#F59E0B"/>
+      <text x="494" y="704" fill="#101828" font-size="14" font-weight="750">Local Reject</text>
+      <text x="472" y="735" fill="#667085" font-size="10">非 200 · 缺 body_path · 文本过短</text>
+      <text x="472" y="755" fill="#667085" font-size="10">model=local-filter · training_text=null</text>
+      <text x="472" y="775" fill="#067647" font-size="10" font-weight="750">Write Review → Commit Offset</text>
+    </g>
+
+    <g>
+      <rect x="812" y="666" width="338" height="122" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <circle cx="842" cy="699" r="9" fill="#12B76A"/>
+      <text x="864" y="704" fill="#101828" font-size="14" font-weight="750">LLM Accept / Reject</text>
+      <text x="842" y="735" fill="#667085" font-size="10">严格 JSON 格式通过校验</text>
+      <text x="842" y="755" fill="#667085" font-size="10">accept 可包含 training_text</text>
+      <text x="842" y="775" fill="#067647" font-size="10" font-weight="750">Write Review → Commit Offset</text>
+    </g>
+
+    <g>
+      <rect x="1182" y="666" width="346" height="122" rx="12" fill="#FFFFFF" stroke="#F97066" stroke-width="2"/>
+      <circle cx="1212" cy="699" r="9" fill="#F04438"/>
+      <text x="1234" y="704" fill="#101828" font-size="14" font-weight="750">Invalid / Failed</text>
+      <text x="1212" y="735" fill="#667085" font-size="10">非法消息 · Body/LLM/MinIO 异常</text>
+      <text x="1212" y="755" fill="#667085" font-size="10">返回 invalid_message 或 failed</text>
+      <text x="1212" y="775" fill="#D92D20" font-size="10" font-weight="750">Do Not Commit Offset</text>
+    </g>
+  </g>
+</svg>

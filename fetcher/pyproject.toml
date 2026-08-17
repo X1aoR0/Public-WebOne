@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "webone-fetcher"
+version = "0.1.0"
+description = "Core fetcher for the WebOne crawl pipeline."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "aiohttp>=3.9,<4.0",
+  "confluent-kafka>=2.3.0",
+  "crawlee[curl-impersonate]>=1.8,<2.0",
+  "minio>=7.2,<8.0",
+  "playwright>=1.45,<2.0",
+  "pydantic>=2.0,<3.0",
+  "requests>=2.31,<3.0",
+]
+
+[project.scripts]
+webone-fetcher = "fetcher.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fetcher"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "../frontier/src"]

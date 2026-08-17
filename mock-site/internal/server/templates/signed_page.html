@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>签名页面 {{.ID}}</title>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script defer src="/assets/signed.js"></script>
+</head>
+<body>
+  <article data-signed-level="{{.ID}}">
+    <h1>签名页面 {{.ID}}</h1>
+    <p>这个页面通过 signed.js 生成签名并请求 /api/signed。</p>
+    <section
+      id="signed-result"
+      data-level="{{.ID}}"
+      data-sign-secret="{{.SignSecret}}"
+      data-state="pending"
+      aria-live="polite">
+      等待签名请求。
+    </section>
+  </article>
+</body>
+</html>

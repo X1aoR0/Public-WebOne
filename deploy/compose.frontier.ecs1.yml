@@ -1,0 +1,56 @@
+name: webone-frontier-ecs1
+
+services:
+  frontier:
+    image: ${WEBONE_FRONTIER_IMAGE:-webone-frontier:local}
+    container_name: webone-frontier
+    environment:
+      WEBONE_ENV: ecs1
+      WEBONE_VERSION: ${WEBONE_FRONTIER_VERSION:-local}
+      WEBONE_FRONTIER_LOG_PATH: /var/log/webone/frontier.jsonl
+    volumes:
+      - ${WEBONE_LOG_DIR:-/data/webone/logs}:/var/log/webone
+    command:
+      - worker
+      - --redis-url
+      - redis://redis:6379/0
+      - --redis-namespace
+      - ${WEBONE_FRONTIER_REDIS_NAMESPACE:-webone:frontier}
+      - --kafka-bootstrap
+      - redpanda:9092
+      - --fetch-tasks-topic
+      - ${WEBONE_FETCH_TASKS_TOPIC:-fetch_tasks}
+      - --crawl-results-topic
+      - ${WEBONE_CRAWL_RESULTS_TOPIC:-crawl_results}
+      - --dispatcher-id
+      - ${WEBONE_FRONTIER_DISPATCHER_ID:-frontier-ecs1}
+      - --fetcher-group-id
+      - ${WEBONE_FETCHER_GROUP_ID:-webone-fetcher-worker}
+      - --dispatch-pending-target
+      - ${WEBONE_FRONTIER_DISPATCH_PENDING_TARGET:-12}
+      - --result-group-id
+      - ${WEBONE_FRONTIER_RESULT_GROUP_ID:-frontier-ecs1-result-consumer}
+      - --result-auto-offset-reset
+      - ${WEBONE_FRONTIER_RESULT_OFFSET_RESET:-latest}
+      - --target-host
+      - ${WEBONE_FRONTIER_TARGET_HOST:-ahu.edu.cn}
+      - --target-domain-weight
+      - ${WEBONE_FRONTIER_TARGET_DOMAIN_WEIGHT:-3.0}
+      - --external-domain-weight
+      - ${WEBONE_FRONTIER_EXTERNAL_DOMAIN_WEIGHT:-0.1}
+      - --target-qps
+      - ${WEBONE_FRONTIER_TARGET_QPS:-15.0}
+      - --target-token-bucket-cap
+      - ${WEBONE_FRONTIER_TARGET_TOKEN_BUCKET_CAP:-30.0}
+      - --external-qps
+      - ${WEBONE_FRONTIER_EXTERNAL_QPS:-1.0}
+      - --external-token-bucket-cap
+      - ${WEBONE_FRONTIER_EXTERNAL_TOKEN_BUCKET_CAP:-2.0}
+    networks:
+      - ecs1
+    restart: unless-stopped
+
+networks:
+  ecs1:
+    external: true
+    name: ${WEBONE_ECS1_DOCKER_NETWORK:-webone-ecs1_default}

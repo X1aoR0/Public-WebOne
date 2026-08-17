@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "webone-frontier"
+version = "0.1.0"
+description = "URL normalization and scheduling primitives for the WebOne crawl pipeline."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "confluent-kafka>=2.3.0",
+    "redis>=5.0.0",
+]
+
+[project.scripts]
+webone-frontier = "frontier.cli:main"
+
+# 要求把src/frontier打包，否则lua资源带不进去
+[tool.hatch.build.targets.wheel]
+packages = ["src/frontier"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,245 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220" role="img" aria-labelledby="title description">
+  <title id="title">WebOne Fetcher architecture</title>
+  <desc id="description">WebOne Fetcher 从 Kafka 领取任务，经并发 Worker、插件路由、HTTP 或浏览器运行时抓取，再写入 Raw Storage 并发布 crawl_results 的完整架构。</desc>
+
+  <defs>
+    <marker id="arrow-blue" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-purple" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-orange" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#F59E0B"/>
+    </marker>
+    <marker id="arrow-gray" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#98A2B3"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#101828" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="1220" rx="28" fill="#F7F8FA"/>
+
+  <g font-family="Inter, Noto Sans SC, Arial, sans-serif">
+    <text x="56" y="54" fill="#101828" font-size="28" font-weight="750">WebOne Fetcher 架构</text>
+    <text x="56" y="82" fill="#667085" font-size="13">Worker 统一任务生命周期，插件只编排站点差异，Backend 隔离具体抓取运行时</text>
+
+    <g transform="translate(1188 46)">
+      <circle cx="0" cy="0" r="5" fill="#2563EB"/>
+      <text x="14" y="4" fill="#475467" font-size="11">任务 / 数据流</text>
+      <circle cx="132" cy="0" r="5" fill="#7C3AED"/>
+      <text x="146" y="4" fill="#475467" font-size="11">身份 / 请求控制</text>
+      <circle cx="286" cy="0" r="5" fill="#F59E0B"/>
+      <text x="300" y="4" fill="#475467" font-size="11">错误归一化</text>
+    </g>
+
+    <!-- Cross-cutting data shapes -->
+    <rect x="40" y="112" width="1520" height="176" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="144" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">DATA SHAPE &amp; CONTROL · 稳定数据结构和可选控制能力</text>
+
+    <g filter="url(#shadow)">
+      <rect x="72" y="168" width="320" height="88" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="232" y="194" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">DATA STRUCTURE</text>
+      <text x="232" y="222" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">CrawlRequest → CrawlResult</text>
+      <text x="232" y="243" text-anchor="middle" fill="#667085" font-size="10">URL · Timeout · Status · Body · Metadata · Links</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="438" y="168" width="320" height="88" rx="12" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="598" y="194" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">REQUEST PREPARATION</text>
+      <text x="598" y="222" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">Profile &amp; Signing</text>
+      <text x="598" y="243" text-anchor="middle" fill="#6941C6" font-size="10">Headers · Cookie · HMAC · Wait Selector</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="804" y="168" width="320" height="88" rx="12" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="964" y="194" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">IDENTITY CONTROL</text>
+      <text x="964" y="222" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">Identity Service</text>
+      <text x="964" y="243" text-anchor="middle" fill="#6941C6" font-size="10">Account · Session · Fingerprint · Proxy · Usage</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="1170" y="168" width="358" height="88" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="1349" y="194" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">EXTENSION BOUNDARY</text>
+      <text x="1349" y="222" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">CrawlPlugin + FetchBackend</text>
+      <text x="1349" y="243" text-anchor="middle" fill="#667085" font-size="10">核心不感知站点流程与浏览器实现</text>
+    </g>
+
+    <!-- Fetcher execution core -->
+    <rect x="40" y="312" width="1520" height="440" rx="18" fill="#EFF4FF" stroke="#D1E0FF"/>
+    <text x="64" y="344" fill="#2563EB" font-size="10" font-weight="800" letter-spacing="1.6">FETCHER CORE · Consumer Group 横向扩缩 + Batch 内并发</text>
+    <rect x="1192" y="325" width="320" height="28" rx="14" fill="#FFFFFF" stroke="#84ADFF"/>
+    <text x="1352" y="343" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800">ONE WORKER OWNS THE LIFECYCLE</text>
+
+    <!-- Main intake pipeline -->
+    <g filter="url(#shadow)">
+      <rect x="72" y="384" width="230" height="116" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="187" y="410" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">EVENT BUS</text>
+      <text x="187" y="440" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Kafka fetch_tasks</text>
+      <text x="187" y="464" text-anchor="middle" fill="#475467" font-size="11">task_id · url_hash · URL</text>
+      <text x="187" y="484" text-anchor="middle" fill="#667085" font-size="10">Consumer Group 分区扩展</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="342" y="384" width="230" height="116" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="457" y="410" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">TASK INTAKE</text>
+      <text x="457" y="440" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Claim &amp; Commit</text>
+      <text x="457" y="464" text-anchor="middle" fill="#475467" font-size="11">Poll · Decode · Validate</text>
+      <text x="457" y="484" text-anchor="middle" fill="#667085" font-size="10">接收后立即提交 Offset</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="612" y="384" width="230" height="116" rx="12" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <circle cx="810" cy="406" r="10" fill="#2563EB"/>
+      <text x="810" y="410" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="800">N</text>
+      <text x="727" y="410" text-anchor="middle" fill="#84ADFF" font-size="9" font-weight="800" letter-spacing="1.1">WORKER CORE</text>
+      <text x="727" y="440" text-anchor="middle" fill="#FFFFFF" font-size="17" font-weight="750">Concurrent Batch</text>
+      <text x="727" y="464" text-anchor="middle" fill="#D0D5DD" font-size="11">asyncio Semaphore</text>
+      <text x="727" y="484" text-anchor="middle" fill="#98A2B3" font-size="10">复用 Backend 与插件资源</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="882" y="384" width="230" height="116" rx="12" fill="#D1E0FF" stroke="#528BFF" stroke-width="2"/>
+      <text x="997" y="410" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">ROUTING</text>
+      <text x="997" y="440" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">CrawlPluginRouter</text>
+      <text x="997" y="464" text-anchor="middle" fill="#344054" font-size="11">Domain · Path · Priority</text>
+      <text x="997" y="484" text-anchor="middle" fill="#475467" font-size="10">无匹配时走 default_http</text>
+    </g>
+
+    <path d="M302 442 H342" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <path d="M572 442 H612" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <path d="M842 442 H882" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+
+    <!-- Plugin branches -->
+    <g>
+      <rect x="1160" y="395" width="190" height="94" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="1255" y="420" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">DEFAULT PLUGIN</text>
+      <text x="1255" y="448" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">HTTP Fetch</text>
+      <text x="1255" y="470" text-anchor="middle" fill="#667085" font-size="10">低成本默认路径</text>
+    </g>
+
+    <g>
+      <rect x="1160" y="512" width="190" height="94" rx="12" fill="#FFFFFF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="1255" y="537" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">RENDER PLUGIN</text>
+      <text x="1255" y="565" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">Playwright Render</text>
+      <text x="1255" y="587" text-anchor="middle" fill="#667085" font-size="10">等待 · 点击 · 滚动</text>
+    </g>
+
+    <g>
+      <rect x="1160" y="629" width="190" height="94" rx="12" fill="#FFFFFF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="1255" y="654" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">SITE PLUGIN</text>
+      <text x="1255" y="682" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">Identity Flow</text>
+      <text x="1255" y="704" text-anchor="middle" fill="#667085" font-size="10">获取身份 · 冷启动 · 释放</text>
+    </g>
+
+    <!-- Runtime cards -->
+    <g>
+      <rect x="1380" y="395" width="148" height="94" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="1454" y="420" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800">BACKEND</text>
+      <text x="1454" y="448" text-anchor="middle" fill="#101828" font-size="14" font-weight="750">aiohttp / Crawlee</text>
+      <text x="1454" y="470" text-anchor="middle" fill="#667085" font-size="9">HTTP Session</text>
+    </g>
+
+    <g>
+      <rect x="1380" y="512" width="148" height="94" rx="12" fill="#FFFFFF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="1454" y="537" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800">BROWSER</text>
+      <text x="1454" y="565" text-anchor="middle" fill="#101828" font-size="14" font-weight="750">Playwright</text>
+      <text x="1454" y="587" text-anchor="middle" fill="#667085" font-size="9">Chromium / CDP</text>
+    </g>
+
+    <g>
+      <rect x="1380" y="629" width="148" height="94" rx="12" fill="#FFFFFF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="1454" y="654" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800">RUNTIME</text>
+      <text x="1454" y="682" text-anchor="middle" fill="#101828" font-size="14" font-weight="750">Firefox BiDi</text>
+      <text x="1454" y="704" text-anchor="middle" fill="#667085" font-size="9">Profile · Proxy</text>
+    </g>
+
+    <path d="M1112 442 H1136 V676" fill="none" stroke="#2563EB" stroke-width="3"/>
+    <path d="M1136 442 H1160" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <path d="M1136 559 H1160" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <path d="M1136 676 H1160" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <path d="M1350 442 H1380" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <path d="M1350 559 H1380" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <path d="M1350 676 H1380" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+
+    <!-- Control connections -->
+    <path d="M598 256 V312" fill="none" stroke="#7C3AED" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow-purple)"/>
+    <path d="M964 256 V312" fill="none" stroke="#7C3AED" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#arrow-purple)"/>
+
+    <!-- Result and storage -->
+    <rect x="40" y="776" width="1520" height="254" rx="18" fill="#F0FDF7" stroke="#D1FADF"/>
+    <text x="64" y="808" fill="#067647" font-size="10" font-weight="800" letter-spacing="1.6">RESULT &amp; STORAGE · 原始事实和调度结果双出口</text>
+
+    <g filter="url(#shadow)">
+      <rect x="1174" y="842" width="354" height="130" rx="12" fill="#FFFFFF" stroke="#FEC84B" stroke-width="2"/>
+      <text x="1351" y="868" text-anchor="middle" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1.1">UNIFIED RESULT</text>
+      <text x="1351" y="898" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">CrawlResult</text>
+      <text x="1351" y="924" text-anchor="middle" fill="#475467" font-size="11">Status · Body · Metadata · Discovered Links</text>
+      <text x="1351" y="946" text-anchor="middle" fill="#B54708" font-size="10">异常映射为稳定 FetchErrorType</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="806" y="842" width="320" height="130" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="966" y="868" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">RAW FACTS</text>
+      <text x="966" y="898" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Local / MinIO Storage</text>
+      <text x="966" y="924" text-anchor="middle" fill="#475467" font-size="11">Body Object + Metadata JSON</text>
+      <text x="966" y="946" text-anchor="middle" fill="#667085" font-size="10">date / hour 分区 · SHA-256 · S3 URI</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="438" y="842" width="320" height="130" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="598" y="868" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">SCHEDULER ENVELOPE</text>
+      <text x="598" y="898" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Frontier CrawlResult</text>
+      <text x="598" y="924" text-anchor="middle" fill="#475467" font-size="11">task_id · status · object path · links</text>
+      <text x="598" y="946" text-anchor="middle" fill="#667085" font-size="10">只返回调度所需的结构化事实</text>
+    </g>
+
+    <g filter="url(#shadow)">
+      <rect x="72" y="842" width="318" height="130" rx="12" fill="#ECFDF3" stroke="#32D583" stroke-width="2"/>
+      <text x="231" y="868" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">EVENT BUS</text>
+      <text x="231" y="898" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Kafka crawl_results</text>
+      <text x="231" y="924" text-anchor="middle" fill="#475467" font-size="11">Frontier · Stream · Cleaner</text>
+      <text x="231" y="946" text-anchor="middle" fill="#667085" font-size="10">状态回写 · 质量窗口 · 正文处理</text>
+    </g>
+
+    <path d="M1528 442 H1544" fill="none" stroke="#2563EB" stroke-width="3"/>
+    <path d="M1528 559 H1544" fill="none" stroke="#2563EB" stroke-width="3"/>
+    <path d="M1528 676 H1544 V806 H1351 V842" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <line x1="1544" y1="442" x2="1544" y2="676" stroke="#2563EB" stroke-width="3"/>
+    <text x="1448" y="824" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">response</text>
+    <path d="M1174 907 H1126" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="1150" y="895" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">write</text>
+    <path d="M806 907 H758" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="782" y="895" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">paths</text>
+    <path d="M438 907 H390" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="414" y="895" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">publish</text>
+
+    <!-- Operational invariants -->
+    <rect x="40" y="1054" width="1520" height="126" rx="18" fill="#F2F4F7" stroke="#E4E7EC"/>
+    <text x="64" y="1086" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">LIFECYCLE &amp; OBSERVABILITY · 横切每一次抓取</text>
+
+    <g>
+      <circle cx="100" cy="1132" r="9" fill="#2563EB"/>
+      <text x="122" y="1127" fill="#101828" font-size="13" font-weight="750">批次资源复用</text>
+      <text x="122" y="1148" fill="#667085" font-size="10">统一 open / close Backend、Browser 与 Plugin</text>
+    </g>
+
+    <line x1="522" y1="1108" x2="522" y2="1158" stroke="#D0D5DD"/>
+
+    <g>
+      <circle cx="566" cy="1132" r="9" fill="#F59E0B"/>
+      <text x="588" y="1127" fill="#101828" font-size="13" font-weight="750">失败仍然产出结果</text>
+      <text x="588" y="1148" fill="#667085" font-size="10">worker_exception / timeout / HTTP 错误进入统一结果</text>
+    </g>
+
+    <line x1="1048" y1="1108" x2="1048" y2="1158" stroke="#D0D5DD"/>
+
+    <g>
+      <circle cx="1092" cy="1132" r="9" fill="#98A2B3"/>
+      <text x="1114" y="1127" fill="#101828" font-size="13" font-weight="750">结构化可观测</text>
+      <text x="1114" y="1148" fill="#667085" font-size="10">任务接收、抓取、存储、发布均输出 JSONL 事件</text>
+    </g>
+  </g>
+</svg>

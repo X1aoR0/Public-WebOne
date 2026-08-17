@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1220" viewBox="0 0 1600 1220" role="img" aria-labelledby="title description">
+  <title id="title">WebOne Identity Service architecture</title>
+  <desc id="description">WebOne Identity Service 从代理池导入、节点解析过滤、Identity CLI 采集身份材料，到服务端身份编排、MySQL 状态记录、代理健康巡检，再向 Fetcher 下发 IdentityBundle 的完整架构。</desc>
+
+  <defs>
+    <marker id="arrow-blue" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+      <path d="M0,0 L7,3.5 L0,7 Z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-purple" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+      <path d="M0,0 L7,3.5 L0,7 Z" fill="#7C3AED"/>
+    </marker>
+    <marker id="arrow-orange" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+      <path d="M0,0 L7,3.5 L0,7 Z" fill="#F59E0B"/>
+    </marker>
+    <marker id="arrow-gray" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
+      <path d="M0,0 L7,3.5 L0,7 Z" fill="#98A2B3"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1220" rx="28" fill="#F7F8FA"/>
+
+  <g font-family="Inter, Noto Sans SC, Arial, sans-serif">
+    <text x="56" y="54" fill="#101828" font-size="28" font-weight="750">WebOne Identity Service 架构</text>
+    <text x="56" y="82" fill="#667085" font-size="13">身份材料在操作者侧采集，服务端管理状态记录、独占 Identity 与可验证的 IdentityBundle</text>
+
+    <g transform="translate(1110 46)">
+      <circle cx="0" cy="0" r="5" fill="#2563EB"/>
+      <text x="14" y="4" fill="#475467" font-size="11">请求 / 身份材料</text>
+      <circle cx="154" cy="0" r="5" fill="#7C3AED"/>
+      <text x="168" y="4" fill="#475467" font-size="11">身份使用控制</text>
+      <circle cx="318" cy="0" r="5" fill="#F59E0B"/>
+      <text x="332" y="4" fill="#475467" font-size="11">健康巡检 / 替换</text>
+    </g>
+
+    <!-- External boundary -->
+    <rect x="40" y="112" width="1520" height="188" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="144" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">BOUNDARY · 代理来源、身份采集与运行时消费方</text>
+
+    <g>
+      <rect x="72" y="170" width="300" height="96" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <circle cx="104" cy="218" r="18" fill="#EFF4FF" stroke="#84ADFF"/>
+      <path d="M95 211 H113 M95 218 H113 M95 225 H108" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
+      <text x="136" y="198" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">PROXY SOURCE</text>
+      <text x="136" y="226" fill="#101828" font-size="17" font-weight="750">代理池</text>
+      <text x="136" y="249" fill="#667085" font-size="10">解析节点 · 过滤不可用配置</text>
+    </g>
+
+    <g>
+      <rect x="450" y="170" width="400" height="96" rx="12" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <rect x="478" y="195" width="46" height="34" rx="4" fill="#FFFFFF" stroke="#7C3AED" stroke-width="2"/>
+      <line x1="489" y1="236" x2="513" y2="236" stroke="#7C3AED" stroke-width="2" stroke-linecap="round"/>
+      <line x1="501" y1="229" x2="501" y2="236" stroke="#7C3AED" stroke-width="2"/>
+      <text x="548" y="198" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">OPERATOR LAPTOP</text>
+      <text x="548" y="226" fill="#101828" font-size="17" font-weight="750">Identity CLI</text>
+      <text x="548" y="249" fill="#6941C6" font-size="10">预留代理 · 登录 · Session 采集</text>
+    </g>
+
+    <g>
+      <rect x="1160" y="170" width="368" height="96" rx="12" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <circle cx="1194" cy="218" r="18" fill="#2563EB"/>
+      <path d="M1186 219 L1192 225 L1203 211" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="1496" cy="192" r="10" fill="#2563EB"/>
+      <text x="1496" y="196" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="800">N</text>
+      <text x="1226" y="198" fill="#84ADFF" font-size="9" font-weight="800" letter-spacing="1.1">FETCHER RUNTIME</text>
+      <text x="1226" y="226" fill="#FFFFFF" font-size="17" font-weight="750">Runtime Instance Pool</text>
+      <text x="1226" y="249" fill="#D0D5DD" font-size="10">Acquire · Heartbeat · Release · Re-acquire</text>
+    </g>
+
+    <line x1="372" y1="218" x2="450" y2="218" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="411" y="206" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">node feed</text>
+
+    <!-- Service core -->
+    <rect x="40" y="344" width="1520" height="352" rx="18" fill="#EFF4FF" stroke="#D1E0FF"/>
+    <text x="64" y="376" fill="#2563EB" font-size="10" font-weight="800" letter-spacing="1.6">IDENTITY CONTROL PLANE · API、业务编排与周期健康检查</text>
+
+    <!-- Dedicated request lanes are drawn above the control-plane background. -->
+    <path d="M650 266 V310 H700 V398" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="620" y="291" text-anchor="end" fill="#2563EB" font-size="9" font-weight="700">add proxies / identity</text>
+    <path d="M1344 266 V322 H900 V398" fill="none" stroke="#7C3AED" stroke-width="3" marker-end="url(#arrow-purple)"/>
+    <text x="1110" y="314" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="700">acquire / status / bundle / release</text>
+
+    <g>
+      <rect x="540" y="398" width="520" height="96" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <circle cx="578" cy="446" r="18" fill="#EFF4FF" stroke="#84ADFF"/>
+      <path d="M570 439 H586 M570 446 H586 M570 453 H581" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round"/>
+      <text x="612" y="426" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">THREADING HTTP API · BEARER AUTH</text>
+      <text x="612" y="454" fill="#101828" font-size="17" font-weight="750">Identity API Surface</text>
+      <text x="612" y="477" fill="#667085" font-size="10">Proxy 入库 / 预留 · Identity 入库 · Acquire · Status · Bundle · Release</text>
+    </g>
+
+    <path d="M800 494 V526" fill="none" stroke="#2563EB" stroke-width="3" marker-end="url(#arrow-blue)"/>
+    <text x="814" y="514" fill="#2563EB" font-size="9" font-weight="700">validated models</text>
+
+    <g>
+      <rect x="72" y="526" width="340" height="134" rx="12" fill="#FFFFFF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="96" y="552" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">DOMAIN CONTRACTS</text>
+      <text x="96" y="582" fill="#101828" font-size="16" font-weight="750">稳定的身份控制接口</text>
+      <circle cx="102" cy="608" r="4" fill="#7C3AED"/>
+      <text x="116" y="612" fill="#475467" font-size="11">ProxyReservation · 原子预留</text>
+      <circle cx="102" cy="632" r="4" fill="#7C3AED"/>
+      <text x="116" y="636" fill="#475467" font-size="11">IdentityBundle · Proxy + Profile + Session</text>
+    </g>
+
+    <g>
+      <rect x="490" y="526" width="620" height="134" rx="12" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <circle cx="1058" cy="550" r="10" fill="#7C3AED"/>
+      <path d="M1053 550 L1057 554 L1064 546" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="800" y="552" text-anchor="middle" fill="#A78BFA" font-size="9" font-weight="800" letter-spacing="1.1">APPLICATION SERVICE</text>
+      <text x="800" y="583" text-anchor="middle" fill="#FFFFFF" font-size="18" font-weight="750">IdentityService</text>
+      <text x="800" y="610" text-anchor="middle" fill="#D0D5DD" font-size="11">规范化 site_key · 组装 IdentityBundle · 校验 owner · 刷新 heartbeat</text>
+      <text x="800" y="634" text-anchor="middle" fill="#98A2B3" font-size="10">Repository Protocol 隔离 HTTP 与 MySQL 事务实现</text>
+    </g>
+
+    <g>
+      <rect x="1188" y="526" width="340" height="134" rx="12" fill="#FFFAEB" stroke="#FEC84B" stroke-width="2"/>
+      <circle cx="1218" cy="558" r="12" fill="#F59E0B"/>
+      <path d="M1218 550 V558 L1224 562" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="1246" y="552" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1.1">DAEMON WORKER</text>
+      <text x="1212" y="586" fill="#101828" font-size="16" font-weight="750">Proxy Health Loop</text>
+      <text x="1212" y="611" fill="#475467" font-size="10">代理探测 · probe URL</text>
+      <text x="1212" y="634" fill="#B54708" font-size="10">健康保留 · 故障替换 · 无备份则隔离</text>
+    </g>
+
+    <path d="M490 593 H412" fill="none" stroke="#7C3AED" stroke-width="3" marker-end="url(#arrow-purple)"/>
+    <text x="451" y="581" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="700">returns</text>
+    <path d="M1110 593 H1188" fill="none" stroke="#F59E0B" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#arrow-orange)"/>
+    <text x="1149" y="581" text-anchor="middle" fill="#B54708" font-size="9" font-weight="700">check</text>
+
+    <!-- Authoritative storage -->
+    <rect x="40" y="720" width="1520" height="284" rx="18" fill="#F2F4F7" stroke="#E4E7EC"/>
+    <text x="64" y="752" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">MYSQL AUTHORITATIVE STATE · MySQLIdentityRepository + InnoDB transactions</text>
+
+    <path d="M800 660 V774" fill="none" stroke="#98A2B3" stroke-width="3"/>
+    <path d="M800 774 H287 V800" fill="none" stroke="#98A2B3" stroke-width="3" marker-end="url(#arrow-gray)"/>
+    <path d="M800 774 V800" fill="none" stroke="#98A2B3" stroke-width="3" marker-end="url(#arrow-gray)"/>
+    <path d="M800 774 H1313 V800" fill="none" stroke="#98A2B3" stroke-width="3" marker-end="url(#arrow-gray)"/>
+    <rect x="830" y="734" width="316" height="30" rx="15" fill="#FFFFFF" stroke="#D0D5DD"/>
+    <text x="988" y="754" text-anchor="middle" fill="#475467" font-size="10" font-weight="750">SELECT … FOR UPDATE · CAS-like owner check</text>
+
+    <g>
+      <rect x="72" y="800" width="430" height="164" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <circle cx="106" cy="836" r="14" fill="#EFF4FF" stroke="#84ADFF"/>
+      <ellipse cx="106" cy="831" rx="8" ry="3" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+      <path d="M98 831 V841 C98 845 114 845 114 841 V831" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+      <text x="136" y="828" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">PROXY INVENTORY</text>
+      <text x="136" y="854" fill="#101828" font-size="17" font-weight="750">proxies</text>
+      <text x="96" y="884" fill="#475467" font-size="11">proxy_id · proxy_json · identity_id</text>
+      <text x="96" y="908" fill="#667085" font-size="10">available → reserved → occupied</text>
+      <text x="96" y="930" fill="#B54708" font-size="10">健康失败 → unavailable / replacement</text>
+    </g>
+
+    <g>
+      <rect x="585" y="800" width="430" height="164" rx="12" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+      <circle cx="619" cy="836" r="14" fill="#FFFFFF" stroke="#A78BFA"/>
+      <circle cx="619" cy="832" r="4" fill="none" stroke="#7C3AED" stroke-width="1.5"/>
+      <path d="M611 844 C612 837 626 837 627 844" fill="none" stroke="#7C3AED" stroke-width="1.5" stroke-linecap="round"/>
+      <text x="649" y="828" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">IDENTITY ASSET</text>
+      <text x="649" y="854" fill="#101828" font-size="17" font-weight="750">identities</text>
+      <text x="609" y="884" fill="#475467" font-size="11">account · proxy · fingerprint · session</text>
+      <text x="609" y="908" fill="#667085" font-size="10">site_key · owner_instance_id · heartbeat</text>
+      <text x="609" y="930" fill="#6941C6" font-size="10">一个 Identity 绑定一套不可拆分材料</text>
+    </g>
+
+    <g>
+      <rect x="1098" y="800" width="430" height="164" rx="12" fill="#FFFFFF" stroke="#FEC84B" stroke-width="2"/>
+      <circle cx="1132" cy="836" r="14" fill="#FFFAEB" stroke="#FEC84B"/>
+      <path d="M1126 836 H1138 M1132 830 V842" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
+      <text x="1162" y="828" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1.1">USAGE RECORD</text>
+      <text x="1162" y="854" fill="#101828" font-size="17" font-weight="750">identity_leases</text>
+      <text x="1122" y="884" fill="#475467" font-size="11">identity_id · owner_instance_id · heartbeat</text>
+      <text x="1122" y="908" fill="#667085" font-size="10">created_at · heartbeat_at</text>
+      <text x="1122" y="930" fill="#B54708" font-size="10">兼容旧 API 的使用记录</text>
+    </g>
+
+    <!-- Invariants -->
+    <rect x="40" y="1028" width="1520" height="152" rx="18" fill="#F0FDF7" stroke="#D1FADF"/>
+    <text x="64" y="1060" fill="#067647" font-size="10" font-weight="800" letter-spacing="1.6">LIFECYCLE INVARIANTS · 状态边界清晰，运行时资源不进入服务端</text>
+
+    <g>
+      <circle cx="100" cy="1112" r="10" fill="#2563EB"/>
+      <text x="122" y="1107" fill="#101828" font-size="13" font-weight="750">入库事务</text>
+      <text x="122" y="1129" fill="#667085" font-size="10">reserved Proxy + 材料 → available Identity</text>
+    </g>
+
+    <line x1="418" y1="1084" x2="418" y2="1152" stroke="#D0D5DD"/>
+
+    <g>
+      <circle cx="462" cy="1112" r="10" fill="#7C3AED"/>
+      <text x="484" y="1107" fill="#101828" font-size="13" font-weight="750">独占使用</text>
+      <text x="484" y="1129" fill="#667085" font-size="10">一个 Runtime Instance = 一个 owner-bound Identity</text>
+    </g>
+
+    <line x1="830" y1="1084" x2="830" y2="1152" stroke="#D0D5DD"/>
+
+    <g>
+      <circle cx="874" cy="1112" r="10" fill="#F59E0B"/>
+      <text x="896" y="1107" fill="#101828" font-size="13" font-weight="750">故障传播</text>
+      <text x="896" y="1129" fill="#667085" font-size="10">代理替换或 Identity unavailable 触发 Fetcher 重建</text>
+    </g>
+
+    <line x1="1230" y1="1084" x2="1230" y2="1152" stroke="#D0D5DD"/>
+
+    <g>
+      <circle cx="1274" cy="1112" r="10" fill="#12B76A"/>
+      <text x="1296" y="1107" fill="#101828" font-size="13" font-weight="750">运行时隔离</text>
+      <text x="1296" y="1129" fill="#667085" font-size="10">运行时组件与本地端口只存在于客户端</text>
+    </g>
+  </g>
+</svg>

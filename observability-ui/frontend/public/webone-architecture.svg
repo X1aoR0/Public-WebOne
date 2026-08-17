@@ -1,0 +1,234 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="920" viewBox="0 0 1600 920" role="img" aria-labelledby="title description">
+  <title id="title">WebOne system architecture</title>
+  <desc id="description">WebOne 策略、调度、采集、数据治理、质量反馈与可观测性架构。</desc>
+
+  <rect width="1600" height="920" rx="28" fill="#F7F8FA"/>
+
+  <g font-family="Inter, Noto Sans SC, Arial, sans-serif">
+    <text x="56" y="54" fill="#101828" font-size="28" font-weight="750">WebOne 系统架构</text>
+    <text x="56" y="82" fill="#667085" font-size="13">一条数据主链路，一条质量反馈轨道</text>
+
+    <g transform="translate(1260 46)">
+      <circle cx="0" cy="0" r="5" fill="#2563EB"/>
+      <text x="14" y="4" fill="#475467" font-size="11">任务 / 数据</text>
+      <circle cx="128" cy="0" r="5" fill="#F59E0B"/>
+      <text x="142" y="4" fill="#475467" font-size="11">质量反馈</text>
+    </g>
+
+    <rect x="40" y="116" width="1520" height="256" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="148" fill="#2563EB" font-size="10" font-weight="800" letter-spacing="1.6">CONTROL &amp; CRAWL · 策略与在线采集</text>
+
+    <rect x="40" y="396" width="1520" height="290" rx="18" fill="#F0FDF7" stroke="#D1FADF"/>
+    <text x="64" y="428" fill="#067647" font-size="10" font-weight="800" letter-spacing="1.6">DATA &amp; QUALITY · 数据生产与质量治理</text>
+
+    <rect x="40" y="710" width="1520" height="166" rx="18" fill="#F2F4F7" stroke="#E4E7EC"/>
+    <text x="64" y="742" fill="#667085" font-size="10" font-weight="800" letter-spacing="1.6">OBSERVABILITY · 横切所有服务与节点</text>
+
+    <!-- Main pipeline connectors -->
+    <line x1="290" y1="289" x2="330" y2="289" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="330,289 320,283 320,295" fill="#2563EB"/>
+    <text x="310" y="275" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">控制</text>
+
+    <line x1="550" y1="289" x2="590" y2="289" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="590,289 580,283 580,295" fill="#2563EB"/>
+    <polygon points="550,289 560,283 560,295" fill="#2563EB"/>
+    <text x="570" y="267" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">任务</text>
+    <text x="570" y="314" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">状态</text>
+
+    <line x1="810" y1="289" x2="850" y2="289" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="850,289 840,283 840,295" fill="#2563EB"/>
+    <polygon points="810,289 820,283 820,295" fill="#2563EB"/>
+    <text x="830" y="267" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">fetch</text>
+    <text x="830" y="314" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">result</text>
+
+    <line x1="1070" y1="289" x2="1110" y2="289" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="1110,289 1100,283 1100,295" fill="#2563EB"/>
+    <text x="1090" y="275" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">调度</text>
+
+    <line x1="1330" y1="289" x2="1370" y2="289" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="1370,289 1360,283 1360,295" fill="#2563EB"/>
+    <text x="1350" y="275" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">HTTP</text>
+
+    <!-- Identity control plane for execution -->
+    <rect x="850" y="138" width="480" height="58" rx="12" fill="#F4F3FF" stroke="#A78BFA" stroke-width="2"/>
+    <circle cx="878" cy="167" r="8" fill="#7C3AED"/>
+    <text x="900" y="163" fill="#101828" font-size="15" font-weight="750">Identity Service</text>
+    <text x="900" y="182" fill="#6941C6" font-size="10">账号 · Session · 指纹 · 代理 · Identity 使用状态</text>
+    <line x1="1220" y1="196" x2="1220" y2="230" stroke="#7C3AED" stroke-width="2" stroke-dasharray="4 3"/>
+    <polygon points="1220,230 1215,222 1225,222" fill="#7C3AED"/>
+
+    <!-- Main pipeline cards -->
+    <g>
+      <rect x="70" y="230" width="220" height="118" rx="12" fill="#EFF4FF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="180" y="256" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">CONTROL</text>
+      <text x="180" y="286" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Policy Controller</text>
+      <text x="180" y="310" text-anchor="middle" fill="#475467" font-size="11">Domain / Seed 级策略</text>
+      <text x="180" y="330" text-anchor="middle" fill="#667085" font-size="10">QPS · 权重 · 到期任务</text>
+    </g>
+
+    <g>
+      <rect x="330" y="230" width="220" height="118" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="440" y="256" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">SCHEDULER</text>
+      <text x="440" y="286" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">URL Frontier</text>
+      <text x="440" y="310" text-anchor="middle" fill="#475467" font-size="11">规范化 · 去重 · 优先级</text>
+      <text x="440" y="330" text-anchor="middle" fill="#667085" font-size="10">Redis Queue · Token Bucket</text>
+    </g>
+
+    <g>
+      <rect x="590" y="230" width="220" height="118" rx="12" fill="#EFF4FF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="700" y="256" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">EVENT BUS</text>
+      <text x="700" y="286" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Kafka</text>
+      <text x="700" y="310" text-anchor="middle" fill="#475467" font-size="11">fetch_tasks · crawl_results</text>
+      <text x="700" y="330" text-anchor="middle" fill="#667085" font-size="10">解耦 · 缓冲 · 回放</text>
+    </g>
+
+    <g>
+      <rect x="866" y="214" width="204" height="108" rx="12" fill="#D1E0FF" stroke="#84ADFF" stroke-width="2"/>
+      <rect x="858" y="222" width="212" height="113" rx="12" fill="#84ADFF" stroke="#528BFF" stroke-width="2"/>
+      <rect x="850" y="230" width="220" height="118" rx="12" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <circle cx="1038" cy="252" r="10" fill="#2563EB"/>
+      <text x="1038" y="256" text-anchor="middle" fill="#FFFFFF" font-size="9" font-weight="800">N</text>
+      <text x="960" y="256" text-anchor="middle" fill="#84ADFF" font-size="9" font-weight="800" letter-spacing="1.1">EXECUTION CLUSTER</text>
+      <text x="960" y="286" text-anchor="middle" fill="#FFFFFF" font-size="17" font-weight="750">Fetcher Pool</text>
+      <text x="960" y="310" text-anchor="middle" fill="#D0D5DD" font-size="11">HTTP Fetcher · Browser Fetcher</text>
+      <text x="960" y="330" text-anchor="middle" fill="#98A2B3" font-size="10">Consumer Group 横向扩缩</text>
+    </g>
+
+    <!-- Drawn above the stacked cards so the Identity usage record remains visible. -->
+    <line x1="960" y1="196" x2="960" y2="230" stroke="#F4F3FF" stroke-width="7"/>
+    <line x1="960" y1="196" x2="960" y2="230" stroke="#7C3AED" stroke-width="2.5" stroke-dasharray="4 3"/>
+    <polygon points="960,230 954,220 966,220" fill="#7C3AED"/>
+
+    <g>
+      <rect x="1110" y="230" width="220" height="118" rx="12" fill="#FFFFFF" stroke="#A78BFA" stroke-width="2"/>
+      <text x="1220" y="256" text-anchor="middle" fill="#6941C6" font-size="9" font-weight="800" letter-spacing="1.1">BROWSER RUNTIME</text>
+      <text x="1220" y="286" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Fingerprint Browser</text>
+      <text x="1220" y="310" text-anchor="middle" fill="#475467" font-size="11">Chrome · Firefox · CDP</text>
+      <text x="1220" y="330" text-anchor="middle" fill="#6941C6" font-size="10">指纹环境 · JS / Network Trace</text>
+    </g>
+
+    <g>
+      <rect x="1370" y="230" width="160" height="118" rx="12" fill="#FFFFFF" stroke="#D0D5DD" stroke-width="2"/>
+      <text x="1450" y="256" text-anchor="middle" fill="#667085" font-size="9" font-weight="800" letter-spacing="1.1">SOURCE</text>
+      <text x="1450" y="286" text-anchor="middle" fill="#101828" font-size="16" font-weight="750">Target Web</text>
+      <text x="1450" y="310" text-anchor="middle" fill="#475467" font-size="10">HTML · API · JS</text>
+      <text x="1450" y="330" text-anchor="middle" fill="#667085" font-size="9">Login · Sign · Limit</text>
+    </g>
+
+    <!-- Downstream connectors -->
+    <path d="M650 348 V446 H440 V464" fill="none" stroke="#2563EB" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="440,464 434,454 446,454" fill="#2563EB"/>
+    <text x="526" y="438" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="700">实时窗口</text>
+
+    <line x1="700" y1="348" x2="700" y2="464" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="700,464 694,454 706,454" fill="#2563EB"/>
+    <text x="712" y="392" fill="#2563EB" font-size="9" font-weight="700">crawl_results</text>
+
+    <line x1="960" y1="348" x2="960" y2="464" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="960,464 954,454 966,454" fill="#2563EB"/>
+    <text x="972" y="392" fill="#2563EB" font-size="9" font-weight="700">body / metadata</text>
+
+    <line x1="810" y1="522" x2="850" y2="522" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="850,522 840,516 840,528" fill="#2563EB"/>
+
+    <line x1="1070" y1="522" x2="1110" y2="522" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="1110,522 1100,516 1100,528" fill="#2563EB"/>
+
+    <line x1="1330" y1="522" x2="1370" y2="522" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="1370,522 1360,516 1360,528" fill="#2563EB"/>
+
+    <!-- Data & quality cards -->
+    <g>
+      <rect x="330" y="464" width="220" height="116" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="440" y="490" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">REALTIME</text>
+      <text x="440" y="520" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Flink Stream</text>
+      <text x="440" y="544" text-anchor="middle" fill="#475467" font-size="11">成功率 · 429 · 超时 · 延迟</text>
+      <text x="440" y="564" text-anchor="middle" fill="#667085" font-size="10">Domain 秒 / 分钟级窗口</text>
+    </g>
+
+    <g>
+      <rect x="590" y="464" width="220" height="116" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="700" y="490" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">ADMISSION</text>
+      <text x="700" y="520" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Cleaner Service</text>
+      <text x="700" y="544" text-anchor="middle" fill="#475467" font-size="11">正文抽取 · LLM 准入</text>
+      <text x="700" y="564" text-anchor="middle" fill="#667085" font-size="10">结构化审核事实</text>
+    </g>
+
+    <g>
+      <rect x="850" y="464" width="220" height="116" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="960" y="490" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">STORAGE</text>
+      <text x="960" y="520" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">MinIO</text>
+      <text x="960" y="544" text-anchor="middle" fill="#475467" font-size="11">Raw Facts · LLM Review</text>
+      <text x="960" y="564" text-anchor="middle" fill="#667085" font-size="10">原始对象与 Silver 数据</text>
+    </g>
+
+    <g>
+      <rect x="1110" y="464" width="220" height="116" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="1220" y="490" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">BATCH</text>
+      <text x="1220" y="520" text-anchor="middle" fill="#101828" font-size="17" font-weight="750">Spark Tasks</text>
+      <text x="1220" y="544" text-anchor="middle" fill="#475467" font-size="11">清洗 · 去重 · 质量治理</text>
+      <text x="1220" y="564" text-anchor="middle" fill="#667085" font-size="10">Seed Freshness · Candidate</text>
+    </g>
+
+    <g>
+      <rect x="1370" y="464" width="160" height="116" rx="12" fill="#ECFDF3" stroke="#32D583" stroke-width="2"/>
+      <text x="1450" y="490" text-anchor="middle" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">OUTPUT</text>
+      <text x="1450" y="520" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">Training-ready</text>
+      <text x="1450" y="542" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">Dataset</text>
+      <text x="1450" y="564" text-anchor="middle" fill="#667085" font-size="10">可追溯语料</text>
+    </g>
+
+    <!-- Dedicated feedback rail -->
+    <line x1="440" y1="580" x2="440" y2="636" stroke="#F59E0B" stroke-width="3"/>
+    <line x1="1220" y1="580" x2="1220" y2="636" stroke="#F59E0B" stroke-width="3"/>
+    <line x1="180" y1="636" x2="1220" y2="636" stroke="#F59E0B" stroke-width="4"/>
+    <line x1="180" y1="636" x2="180" y2="348" stroke="#F59E0B" stroke-width="4"/>
+    <polygon points="180,348 173,360 187,360" fill="#F59E0B"/>
+    <rect x="688" y="620" width="246" height="32" rx="16" fill="#FFFAEB" stroke="#FEC84B"/>
+    <text x="811" y="640" text-anchor="middle" fill="#B54708" font-size="10" font-weight="800">QUALITY FEEDBACK → POLICY</text>
+
+    <!-- Observability linear path -->
+    <g>
+      <circle cx="146" cy="808" r="8" fill="#667085"/>
+      <text x="170" y="800" fill="#101828" font-size="14" font-weight="750">All Services</text>
+      <text x="170" y="822" fill="#667085" font-size="10">JSONL · Metrics · Trace</text>
+    </g>
+
+    <line x1="290" y1="808" x2="390" y2="808" stroke="#98A2B3" stroke-width="3"/>
+    <polygon points="390,808 380,802 380,814" fill="#98A2B3"/>
+
+    <g>
+      <rect x="390" y="770" width="210" height="76" rx="10" fill="#FFFFFF" stroke="#D0D5DD"/>
+      <text x="495" y="802" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">Vector Agents</text>
+      <text x="495" y="824" text-anchor="middle" fill="#667085" font-size="10">采集 · 节点标记 · 缓冲</text>
+    </g>
+
+    <line x1="600" y1="808" x2="700" y2="808" stroke="#98A2B3" stroke-width="3"/>
+    <polygon points="700,808 690,802 690,814" fill="#98A2B3"/>
+
+    <g>
+      <rect x="700" y="770" width="210" height="76" rx="10" fill="#FFFFFF" stroke="#D0D5DD"/>
+      <text x="805" y="802" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">ClickHouse</text>
+      <text x="805" y="824" text-anchor="middle" fill="#667085" font-size="10">结构化日志与质量查询</text>
+    </g>
+
+    <line x1="910" y1="808" x2="1010" y2="808" stroke="#98A2B3" stroke-width="3"/>
+    <polygon points="1010,808 1000,802 1000,814" fill="#98A2B3"/>
+
+    <g>
+      <rect x="1010" y="770" width="250" height="76" rx="10" fill="#101828" stroke="#101828"/>
+      <text x="1135" y="802" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="750">Go API + React Dashboard</text>
+      <text x="1135" y="824" text-anchor="middle" fill="#98A2B3" font-size="10">Logs · Trace · Health · Quality</text>
+    </g>
+
+    <line x1="1260" y1="808" x2="1360" y2="808" stroke="#98A2B3" stroke-width="3"/>
+    <polygon points="1360,808 1350,802 1350,814" fill="#98A2B3"/>
+
+    <g>
+      <circle cx="1412" cy="808" r="28" fill="#FFFFFF" stroke="#98A2B3" stroke-width="2"/>
+      <path d="M1400 808 L1409 817 L1426 798" fill="none" stroke="#12B76A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="1454" y="804" fill="#101828" font-size="13" font-weight="750">可审计</text>
+      <text x="1454" y="824" fill="#667085" font-size="10">可定位 · 可复盘</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,256 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1060" viewBox="0 0 1600 1060" role="img" aria-labelledby="title description">
+  <title id="title">WebOne Observability architecture</title>
+  <desc id="description">WebOne Observability 的业务日志、Domain 反馈、基础设施日志、主机指标采集、Vector 转换、ClickHouse 存储与查询消费架构。</desc>
+
+  <rect width="1600" height="1060" rx="28" fill="#F7F8FA"/>
+
+  <g font-family="Inter, Noto Sans SC, Arial, sans-serif">
+    <text x="56" y="54" fill="#101828" font-size="28" font-weight="750">WebOne Observability 架构</text>
+    <text x="56" y="82" fill="#667085" font-size="13">统一日志字段 · 多轨采集 · 结构化事实 · 可追踪排障</text>
+
+    <g transform="translate(1150 50)">
+      <circle cx="0" cy="0" r="5" fill="#2563EB"/>
+      <text x="14" y="4" fill="#475467" font-size="11">默认管道</text>
+      <circle cx="104" cy="0" r="5" fill="#F79009"/>
+      <text x="118" y="4" fill="#475467" font-size="11">按需管道</text>
+      <circle cx="208" cy="0" r="5" fill="#12B76A"/>
+      <text x="222" y="4" fill="#475467" font-size="11">存储 / 输出</text>
+      <circle cx="334" cy="0" r="5" fill="#7C3AED"/>
+      <text x="348" y="4" fill="#475467" font-size="11">字段约束</text>
+    </g>
+
+    <!-- Governance rail -->
+    <rect x="40" y="110" width="1520" height="112" rx="18" fill="#F4F3FF" stroke="#D9D6FE"/>
+    <text x="64" y="142" fill="#6941C6" font-size="10" font-weight="800" letter-spacing="1.6">OBSERVABILITY FIELDS · 统一观测字段</text>
+
+    <g>
+      <circle cx="110" cy="180" r="25" fill="#7C3AED"/>
+      <path d="M99 168 H121 M99 180 H121 M99 192 H113" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+      <text x="154" y="174" fill="#101828" font-size="15" font-weight="750">JSONL Logging Contract</text>
+      <text x="154" y="196" fill="#6941C6" font-size="10">一行一事件 · UTC 时间 · 固定字段 + attrs 扩展</text>
+    </g>
+
+    <line x1="420" y1="180" x2="494" y2="180" stroke="#A78BFA" stroke-width="2.5"/>
+    <polygon points="494,180 484,174 484,186" fill="#A78BFA"/>
+
+    <g>
+      <rect x="494" y="146" width="292" height="68" rx="13" fill="#FFFFFF" stroke="#A78BFA"/>
+      <text x="516" y="173" fill="#101828" font-size="13" font-weight="750">Correlation Keys</text>
+      <text x="516" y="195" fill="#667085" font-size="10">trace_id · url_hash · domain · error_type</text>
+    </g>
+
+    <line x1="786" y1="180" x2="860" y2="180" stroke="#A78BFA" stroke-width="2.5"/>
+    <polygon points="860,180 850,174 850,186" fill="#A78BFA"/>
+
+    <g>
+      <rect x="860" y="146" width="308" height="68" rx="13" fill="#FFFFFF" stroke="#A78BFA"/>
+      <text x="882" y="173" fill="#101828" font-size="13" font-weight="750">Collection Guardrails</text>
+      <text x="882" y="195" fill="#667085" font-size="10">节点标签由 Agent 注入 · 解析失败结构化回收</text>
+    </g>
+
+    <line x1="1168" y1="180" x2="1242" y2="180" stroke="#A78BFA" stroke-width="2.5"/>
+    <polygon points="1242,180 1232,174 1232,186" fill="#A78BFA"/>
+
+    <g>
+      <rect x="1242" y="146" width="282" height="68" rx="13" fill="#FFFFFF" stroke="#A78BFA"/>
+      <text x="1264" y="173" fill="#101828" font-size="13" font-weight="750">Storage Boundary</text>
+      <text x="1264" y="195" fill="#667085" font-size="10">只存结构化事实 · 大对象保留在 MinIO</text>
+    </g>
+
+    <!-- Sources -->
+    <rect x="40" y="246" width="310" height="592" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="278" fill="#475467" font-size="10" font-weight="800" letter-spacing="1.6">SIGNAL SOURCES · 信号源</text>
+
+    <g>
+      <rect x="68" y="310" width="254" height="114" rx="15" fill="#EFF4FF" stroke="#84ADFF" stroke-width="2"/>
+      <circle cx="101" cy="344" r="13" fill="#2563EB"/>
+      <circle cx="96" cy="342" r="3" fill="#FFFFFF"/>
+      <circle cx="106" cy="342" r="3" fill="#FFFFFF"/>
+      <path d="M94 352 H108" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="125" y="342" fill="#101828" font-size="15" font-weight="750">Business Services</text>
+      <text x="92" y="374" fill="#475467" font-size="10">Frontier · Fetcher · Stream</text>
+      <text x="92" y="393" fill="#475467" font-size="10">Cleaner · Policy · Identity</text>
+      <text x="92" y="412" fill="#2563EB" font-size="9" font-weight="700">logs/*.jsonl</text>
+    </g>
+
+    <g>
+      <rect x="68" y="446" width="254" height="100" rx="15" fill="#EFF4FF" stroke="#84ADFF" stroke-width="2"/>
+      <circle cx="101" cy="479" r="13" fill="#2563EB"/>
+      <path d="M94 475 H108 M94 481 H108" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+      <text x="125" y="477" fill="#101828" font-size="15" font-weight="750">Kafka</text>
+      <text x="92" y="509" fill="#475467" font-size="10">domain_feedback</text>
+      <text x="92" y="528" fill="#667085" font-size="9">Flink Domain 窗口反馈</text>
+    </g>
+
+    <g>
+      <rect x="68" y="568" width="254" height="100" rx="15" fill="#FFFAEB" stroke="#FEC84B" stroke-width="2"/>
+      <circle cx="101" cy="601" r="13" fill="#F79009"/>
+      <path d="M94 596 H108 V607 H94 Z" fill="none" stroke="#FFFFFF" stroke-width="2"/>
+      <text x="125" y="599" fill="#101828" font-size="15" font-weight="750">Docker Runtime</text>
+      <text x="92" y="631" fill="#475467" font-size="10">容器 stdout / stderr</text>
+      <text x="92" y="650" fill="#B54708" font-size="9" font-weight="700">infra-logs profile · 默认关闭</text>
+    </g>
+
+    <g>
+      <rect x="68" y="690" width="254" height="120" rx="15" fill="#F2F4F7" stroke="#98A2B3" stroke-width="2"/>
+      <circle cx="101" cy="723" r="13" fill="#667085"/>
+      <path d="M94 729 L98 719 L103 725 L108 714" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="125" y="721" fill="#101828" font-size="15" font-weight="750">Host OS</text>
+      <text x="92" y="753" fill="#475467" font-size="10">/proc · /sys · filesystem</text>
+      <text x="92" y="772" fill="#475467" font-size="10">CPU · Memory · Disk · Load</text>
+      <text x="92" y="791" fill="#667085" font-size="9">含未挂载块设备容量</text>
+    </g>
+
+    <!-- Vector processing -->
+    <rect x="374" y="246" width="594" height="592" rx="18" fill="#F8FAFF" stroke="#B2CCFF"/>
+    <text x="398" y="278" fill="#2563EB" font-size="10" font-weight="800" letter-spacing="1.6">VECTOR PIPELINES · 采集与转换</text>
+
+    <!-- Source arrows -->
+    <line x1="322" y1="367" x2="418" y2="367" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="418,367 408,361 408,373" fill="#2563EB"/>
+    <line x1="322" y1="496" x2="418" y2="496" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="418,496 408,490 408,502" fill="#2563EB"/>
+    <line x1="322" y1="618" x2="418" y2="618" stroke="#F79009" stroke-width="3" stroke-dasharray="7 5"/>
+    <polygon points="418,618 408,612 408,624" fill="#F79009"/>
+    <line x1="322" y1="750" x2="418" y2="750" stroke="#667085" stroke-width="3"/>
+    <polygon points="418,750 408,744 408,756" fill="#667085"/>
+
+    <g>
+      <rect x="418" y="306" width="402" height="122" rx="15" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <rect x="438" y="324" width="102" height="24" rx="12" fill="#D1E0FF"/>
+      <text x="489" y="340" text-anchor="middle" fill="#2563EB" font-size="9" font-weight="800">DEFAULT</text>
+      <text x="438" y="374" fill="#101828" font-size="17" font-weight="750">Main Vector Agent</text>
+      <text x="438" y="398" fill="#475467" font-size="10">File Source → JSON parse → VRL normalize → node 注入</text>
+      <text x="438" y="417" fill="#667085" font-size="9">解析失败转为 observability / log_parse_failed 事件</text>
+      <circle cx="778" cy="346" r="18" fill="#2563EB"/>
+      <path d="M770 346 H786 M778 338 V354" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+
+    <g>
+      <rect x="418" y="450" width="402" height="92" rx="15" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="438" y="478" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1">FEEDBACK PIPELINE</text>
+      <text x="438" y="506" fill="#101828" font-size="16" font-weight="750">Vector Feedback</text>
+      <text x="438" y="528" fill="#475467" font-size="10">Kafka consume → metrics filter → Domain 窗口字段整形</text>
+    </g>
+
+    <g>
+      <rect x="418" y="572" width="402" height="92" rx="15" fill="#FFFFFF" stroke="#FEC84B" stroke-width="2"/>
+      <text x="438" y="600" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1">OPTIONAL INFRA PIPELINE</text>
+      <text x="438" y="628" fill="#101828" font-size="16" font-weight="750">Vector Infra</text>
+      <text x="438" y="650" fill="#475467" font-size="10">Docker logs → service=infra-* → event=container_log</text>
+    </g>
+
+    <g>
+      <rect x="418" y="692" width="402" height="116" rx="15" fill="#FFFFFF" stroke="#98A2B3" stroke-width="2"/>
+      <text x="438" y="720" fill="#475467" font-size="9" font-weight="800" letter-spacing="1">REAL-TIME METRICS BRANCH</text>
+      <text x="438" y="748" fill="#101828" font-size="16" font-weight="750">Host Metrics + Block Devices</text>
+      <text x="438" y="771" fill="#475467" font-size="10">host_metrics source · exec sysfs · log_to_metric</text>
+      <text x="438" y="792" fill="#667085" font-size="9">不写 ClickHouse，Dashboard 直接拉取实时指标</text>
+    </g>
+
+    <!-- Buffer spine -->
+    <rect x="850" y="306" width="74" height="502" rx="14" fill="#182230"/>
+    <text x="887" y="526" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="750">DISK</text>
+    <text x="887" y="544" text-anchor="middle" fill="#FFFFFF" font-size="10" font-weight="750">BUFFER</text>
+    <text x="887" y="566" text-anchor="middle" fill="#98A2B3" font-size="8">batch</text>
+    <text x="887" y="582" text-anchor="middle" fill="#98A2B3" font-size="8">gzip</text>
+    <text x="887" y="598" text-anchor="middle" fill="#98A2B3" font-size="8">block</text>
+    <line x1="820" y1="367" x2="850" y2="367" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="850,367 840,361 840,373" fill="#2563EB"/>
+    <line x1="820" y1="496" x2="850" y2="496" stroke="#2563EB" stroke-width="3"/>
+    <polygon points="850,496 840,490 840,502" fill="#2563EB"/>
+    <line x1="820" y1="618" x2="850" y2="618" stroke="#F79009" stroke-width="3" stroke-dasharray="7 5"/>
+    <polygon points="850,618 840,612 840,624" fill="#F79009"/>
+    <line x1="820" y1="750" x2="850" y2="750" stroke="#667085" stroke-width="3"/>
+    <polygon points="850,750 840,744 840,756" fill="#667085"/>
+
+    <!-- Storage and output -->
+    <rect x="992" y="246" width="568" height="592" rx="18" fill="#F0FDF7" stroke="#D1FADF"/>
+    <text x="1016" y="278" fill="#067647" font-size="10" font-weight="800" letter-spacing="1.6">FACT STORES &amp; LIVE OUTPUT · 事实存储与实时输出</text>
+
+    <!-- Pipeline arrows into stores -->
+    <path d="M924 367 H984 V448 H1050" fill="none" stroke="#2563EB" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="1050,448 1040,442 1040,454" fill="#2563EB"/>
+    <path d="M924 496 H1280" fill="none" stroke="#2563EB" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="1280,496 1270,490 1270,502" fill="#2563EB"/>
+    <path d="M924 618 H984 V574 H1050" fill="none" stroke="#F79009" stroke-width="3" stroke-dasharray="7 5" stroke-linejoin="round"/>
+    <polygon points="1050,574 1040,568 1040,580" fill="#F79009"/>
+    <line x1="924" y1="750" x2="1122" y2="750" stroke="#667085" stroke-width="3"/>
+    <polygon points="1122,750 1112,744 1112,756" fill="#667085"/>
+
+    <g>
+      <rect x="1024" y="306" width="488" height="336" rx="20" fill="#FFFFFF" stroke="#32D583" stroke-width="2"/>
+      <ellipse cx="1268" cy="344" rx="78" ry="22" fill="#D1FADF" stroke="#12B76A" stroke-width="2"/>
+      <rect x="1190" y="344" width="156" height="42" fill="#D1FADF" stroke="#12B76A" stroke-width="2"/>
+      <ellipse cx="1268" cy="386" rx="78" ry="22" fill="#ECFDF3" stroke="#12B76A" stroke-width="2"/>
+      <text x="1268" y="350" text-anchor="middle" fill="#067647" font-size="15" font-weight="800">ClickHouse</text>
+
+      <rect x="1050" y="414" width="204" height="178" rx="14" fill="#F8FAFC" stroke="#A6F4C5"/>
+      <text x="1072" y="444" fill="#067647" font-size="10" font-weight="800">SERVICE_LOGS</text>
+      <text x="1072" y="470" fill="#101828" font-size="14" font-weight="750">结构化事件明细</text>
+      <text x="1072" y="493" fill="#475467" font-size="9">service · node · event</text>
+      <text x="1072" y="512" fill="#475467" font-size="9">trace · URL · domain · error</text>
+      <line x1="1072" y1="530" x2="1230" y2="530" stroke="#D0D5DD"/>
+      <text x="1072" y="552" fill="#667085" font-size="9">Daily partition · MergeTree</text>
+      <text x="1072" y="571" fill="#B54708" font-size="9" font-weight="700">TTL 30 days</text>
+
+      <rect x="1280" y="414" width="204" height="178" rx="14" fill="#F8FAFC" stroke="#A6F4C5"/>
+      <text x="1302" y="444" fill="#067647" font-size="10" font-weight="800">DOMAIN_QUALITY_METRICS</text>
+      <text x="1302" y="470" fill="#101828" font-size="14" font-weight="750">Domain 窗口事实</text>
+      <text x="1302" y="493" fill="#475467" font-size="9">success · timeout · 4xx / 5xx</text>
+      <text x="1302" y="512" fill="#475467" font-size="9">latency · health · multiplier</text>
+      <line x1="1302" y1="530" x2="1460" y2="530" stroke="#D0D5DD"/>
+      <text x="1302" y="552" fill="#667085" font-size="9">Domain-ordered MergeTree</text>
+      <text x="1302" y="571" fill="#B54708" font-size="9" font-weight="700">TTL 90 days</text>
+
+      <text x="1268" y="620" text-anchor="middle" fill="#667085" font-size="9">schema.sql 在空数据目录首次启动时初始化</text>
+    </g>
+
+    <g>
+      <rect x="1122" y="700" width="390" height="108" rx="16" fill="#FFFFFF" stroke="#98A2B3" stroke-width="2"/>
+      <circle cx="1160" cy="738" r="15" fill="#667085"/>
+      <path d="M1152 742 L1157 734 L1162 740 L1168 728" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="1190" y="736" fill="#101828" font-size="16" font-weight="750">Live Metrics Endpoint</text>
+      <text x="1190" y="759" fill="#475467" font-size="10">:9598 metrics · VPC / loopback only</text>
+      <text x="1190" y="780" fill="#667085" font-size="9">Dashboard 主动拉取，不保留历史</text>
+    </g>
+
+    <!-- Consumption -->
+    <rect x="40" y="864" width="1520" height="152" rx="18" fill="#FFFFFF" stroke="#E4E7EC"/>
+    <text x="64" y="896" fill="#475467" font-size="10" font-weight="800" letter-spacing="1.6">QUERY &amp; INVESTIGATION · 查询与排障出口</text>
+
+    <path d="M1152 642 V670 H984 V842 H430 V926" fill="none" stroke="#12B76A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M1268 642 V670 H1008 V868 H792 V926" fill="none" stroke="#12B76A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M1382 642 V670 H1032 V900 H1168 V926" fill="none" stroke="#12B76A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M1512 754 H1536 V900 H1450 V926" fill="none" stroke="#667085" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="430,926 424,916 436,916" fill="#12B76A"/>
+    <polygon points="792,926 786,916 798,916" fill="#12B76A"/>
+    <polygon points="1168,926 1162,916 1174,916" fill="#12B76A"/>
+    <polygon points="1450,926 1444,916 1456,916" fill="#667085"/>
+
+    <g>
+      <rect x="250" y="926" width="360" height="66" rx="13" fill="#182230" stroke="#101828"/>
+      <text x="430" y="954" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="750">Observability UI</text>
+      <text x="430" y="977" text-anchor="middle" fill="#98A2B3" font-size="10">Overview · Logs · Trace · Domains · Services</text>
+    </g>
+
+    <g>
+      <rect x="628" y="926" width="328" height="66" rx="13" fill="#ECFDF3" stroke="#6CE9A6"/>
+      <text x="792" y="954" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">logs.sh</text>
+      <text x="792" y="977" text-anchor="middle" fill="#667085" font-size="10">recent · failures · trace · URL · domain</text>
+    </g>
+
+    <g>
+      <rect x="974" y="926" width="388" height="66" rx="13" fill="#ECFDF3" stroke="#6CE9A6"/>
+      <text x="1168" y="954" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">SQL Templates</text>
+      <text x="1168" y="977" text-anchor="middle" fill="#667085" font-size="10">按 Trace / URL / Domain / Error 聚合排查</text>
+    </g>
+
+    <g>
+      <circle cx="1450" cy="959" r="32" fill="#FFFFFF" stroke="#98A2B3" stroke-width="2"/>
+      <path d="M1437 959 L1446 968 L1465 947" fill="none" stroke="#12B76A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="1494" y="954" fill="#101828" font-size="12" font-weight="750">实时资源</text>
+      <text x="1494" y="975" fill="#667085" font-size="9">无历史存储</text>
+    </g>
+  </g>
+</svg>

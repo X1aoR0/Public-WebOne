@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>动态文章 {{.ID}}</title>
+  <link rel="stylesheet" href="/assets/site.css">
+  <script defer src="/assets/dynamic.js"></script>
+</head>
+<body>
+  <article data-page-id="{{.ID}}">
+    <h1>动态文章 {{.ID}}</h1>
+    <div id="content" data-page-id="{{.ID}}" data-render-state="pending" aria-live="polite">
+      <p class="placeholder">等待浏览器脚本补全正文内容。</p>
+    </div>
+  </article>
+</body>
+</html>

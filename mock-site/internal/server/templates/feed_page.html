@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>WebOne Feed 第 {{.N}} 页</title>
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <article data-feed-page="{{.N}}">
+    <h1>WebOne Feed 第 {{.N}} 页</h1>
+    <p class="meta">
+      <time datetime="2026-07-28">2026-07-28</time>
+      <span data-author="webone">WebOne Mock Feed</span>
+      <span data-category="pagination-fixture">pagination-fixture</span>
+    </p>
+    <p class="body">
+      这是无限翻页 fixture 的第 {{.N}} 页正文内容，用于给 Frontier 持续产出可继续抓取的 URL，
+      从而把整条采集链路跑下去，并验证 Flink 反馈闭环。
+    </p>
+    <nav aria-label="翻页链接">
+      <a rel="next" href="/feed/page/{{.Next}}">下一页</a>
+      {{range .Fanout}}<a href="/feed/page/{{.}}">相关页面 {{.}}</a>
+      {{end}}
+    </nav>
+  </article>
+</body>
+</html>

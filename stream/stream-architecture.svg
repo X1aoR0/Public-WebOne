@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="760" viewBox="0 0 1400 760" role="img" aria-labelledby="title description">
+  <title id="title">WebOne Stream architecture</title>
+  <desc id="description">WebOne Stream 使用 Flink 消费 crawl_results，按 Domain 与事件时间窗口聚合抓取质量，并向 Kafka domain_feedback 发布反馈。</desc>
+
+  <defs>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#2563EB"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#12B76A"/>
+    </marker>
+    <marker id="arrow-orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#F59E0B"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="760" rx="28" fill="#F7F8FA"/>
+
+  <g font-family="Inter, Noto Sans SC, Arial, sans-serif">
+    <text x="56" y="58" fill="#101828" font-size="28" font-weight="750">WebOne Stream 架构图</text>
+    <text x="56" y="86" fill="#667085" font-size="13">Flink 实时聚合抓取质量窗口，输出 Domain 反馈，不直接修改 Frontier</text>
+
+    <rect x="40" y="124" width="1320" height="156" rx="18" fill="#EFF4FF" stroke="#D1E0FF"/>
+    <text x="64" y="156" fill="#2563EB" font-size="10" font-weight="800" letter-spacing="1.6">INPUT · Fetcher 结果事件</text>
+
+    <g>
+      <rect x="86" y="180" width="330" height="74" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="112" y="208" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">KAFKA TOPIC</text>
+      <text x="112" y="232" fill="#101828" font-size="16" font-weight="750">crawl_results</text>
+      <text x="112" y="248" fill="#667085" font-size="9">Fetcher 发布的抓取状态、延迟和 URL 事实</text>
+    </g>
+
+    <g>
+      <rect x="522" y="180" width="330" height="74" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="548" y="208" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">CONSUMER</text>
+      <text x="548" y="232" fill="#101828" font-size="16" font-weight="750">CrawlQualityJob</text>
+      <text x="548" y="248" fill="#667085" font-size="9">Kafka Source · at-least-once 处理语义</text>
+    </g>
+
+    <g>
+      <rect x="958" y="180" width="330" height="74" rx="12" fill="#FFFFFF" stroke="#84ADFF" stroke-width="2"/>
+      <text x="984" y="208" fill="#2563EB" font-size="9" font-weight="800" letter-spacing="1.1">PARSER</text>
+      <text x="984" y="232" fill="#101828" font-size="16" font-weight="750">CrawlResultEventParser</text>
+      <text x="984" y="248" fill="#667085" font-size="9">容错 JSON 解析 · 派生 Domain</text>
+    </g>
+
+    <path d="M416 217 H514" fill="none" stroke="#2563EB" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+    <path d="M852 217 H950" fill="none" stroke="#2563EB" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+
+    <rect x="40" y="320" width="1320" height="196" rx="18" fill="#F0FDF7" stroke="#D1FADF"/>
+    <text x="64" y="352" fill="#067647" font-size="10" font-weight="800" letter-spacing="1.6">FLINK WINDOW · Domain 维度的事件时间聚合</text>
+
+    <g>
+      <rect x="86" y="382" width="260" height="92" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="112" y="410" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">WATERMARK</text>
+      <text x="112" y="436" fill="#101828" font-size="16" font-weight="750">event time</text>
+      <text x="112" y="456" fill="#667085" font-size="9">fetched_at · out-of-orderness</text>
+    </g>
+
+    <g>
+      <rect x="404" y="382" width="260" height="92" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="430" y="410" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">PARTITION</text>
+      <text x="430" y="436" fill="#101828" font-size="16" font-weight="750">keyBy(domain)</text>
+      <text x="430" y="456" fill="#667085" font-size="9">同一 Domain 的反馈独立聚合</text>
+    </g>
+
+    <g>
+      <rect x="722" y="382" width="260" height="92" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="748" y="410" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">WINDOW</text>
+      <text x="748" y="436" fill="#101828" font-size="16" font-weight="750">tumbling window</text>
+      <text x="748" y="456" fill="#667085" font-size="9">成功率 · 403/429 · timeout · 5xx</text>
+    </g>
+
+    <g>
+      <rect x="1040" y="382" width="260" height="92" rx="12" fill="#FFFFFF" stroke="#6CE9A6" stroke-width="2"/>
+      <text x="1066" y="410" fill="#067647" font-size="9" font-weight="800" letter-spacing="1.1">POLICY</text>
+      <text x="1066" y="436" fill="#101828" font-size="16" font-weight="750">DomainFeedbackPolicy</text>
+      <text x="1066" y="456" fill="#667085" font-size="9">生成 QPS multiplier 和 reason</text>
+    </g>
+
+    <path d="M216 280 V374" fill="none" stroke="#12B76A" stroke-width="2.5" marker-end="url(#arrow-green)"/>
+    <path d="M346 428 H396" fill="none" stroke="#12B76A" stroke-width="2.5" marker-end="url(#arrow-green)"/>
+    <path d="M664 428 H714" fill="none" stroke="#12B76A" stroke-width="2.5" marker-end="url(#arrow-green)"/>
+    <path d="M982 428 H1032" fill="none" stroke="#12B76A" stroke-width="2.5" marker-end="url(#arrow-green)"/>
+
+    <rect x="40" y="556" width="1320" height="144" rx="18" fill="#FFFAEB" stroke="#FEC84B"/>
+    <text x="64" y="588" fill="#B54708" font-size="10" font-weight="800" letter-spacing="1.6">OUTPUT · 控制面反馈事件</text>
+
+    <g>
+      <rect x="240" y="618" width="360" height="58" rx="12" fill="#182230" stroke="#101828" stroke-width="2"/>
+      <text x="420" y="642" text-anchor="middle" fill="#FEC84B" font-size="9" font-weight="800" letter-spacing="1.1">KAFKA TOPIC</text>
+      <text x="420" y="662" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="750">domain_feedback</text>
+    </g>
+
+    <g>
+      <rect x="800" y="618" width="360" height="58" rx="12" fill="#FFFFFF" stroke="#FEC84B" stroke-width="2"/>
+      <text x="980" y="642" text-anchor="middle" fill="#B54708" font-size="9" font-weight="800" letter-spacing="1.1">CONSUMER</text>
+      <text x="980" y="662" text-anchor="middle" fill="#101828" font-size="15" font-weight="750">Policy Controller</text>
+    </g>
+
+    <path d="M1170 474 V536 H420 V610" fill="none" stroke="#F59E0B" stroke-width="2.5" marker-end="url(#arrow-orange)"/>
+    <path d="M600 647 H792" fill="none" stroke="#F59E0B" stroke-width="2.5" marker-end="url(#arrow-orange)"/>
+  </g>
+</svg>

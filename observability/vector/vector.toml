@@ -1,0 +1,120 @@
+# 主 Vector 只采集本地业务 JSONL 日志。
+data_dir = "/var/lib/vector"
+
+[api]
+enabled = true
+address = "0.0.0.0:8686"
+
+# 监听所有的logs/*.jsonl
+[sources.webone_file_logs]
+type = "file"
+include = ["/var/log/webone/*.jsonl"]
+read_from = "beginning"
+
+# 读取宿主机资源指标。Compose 将宿主机 /proc、/sys 和根文件系统映射到容器内，
+# PROCFS_ROOT / SYSFS_ROOT / HOST_ETC 环境变量让 Vector 采集宿主机而非容器自身。
+[sources.host_metrics]
+type = "host_metrics"
+scrape_interval_secs = 5
+collectors = ["cpu", "filesystem", "load", "host", "memory"]
+
+[sources.host_metrics.filesystem]
+mountpoints.includes = ["/host/root", "/host/data"]
+
+# host_metrics 只展示已挂载文件系统；额外从 sysfs 读取未格式化/未挂载块设备容量，
+# 让 Dashboard 也能识别已购买但尚未投入使用的数据盘。
+[sources.block_devices]
+type = "exec"
+mode = "scheduled"
+command = [
+  "sh",
+  "-c",
+  "for path in /host/sys/class/block/*; do [ -f \"$$path/size\" ] || continue; [ -f \"$$path/partition\" ] && continue; device=$${path##*/}; case \"$$device\" in loop*|ram*|sr*|dm-*) continue ;; esac; sectors=$$(cat \"$$path/size\"); printf '{\"device\":\"%s\",\"size_bytes\":%s}\\n' \"$$device\" \"$$((sectors * 512))\"; done",
+]
+
+[sources.block_devices.scheduled]
+exec_interval_secs = 15
+
+[sources.block_devices.decoding]
+codec = "json"
+
+[transforms.block_device_metrics]
+type = "log_to_metric"
+inputs = ["block_devices"]
+
+[[transforms.block_device_metrics.metrics]]
+type = "gauge"
+field = "size_bytes"
+name = "block_device_size_bytes"
+namespace = "host"
+kind = "absolute"
+tags.device = "{{device}}"
+
+# 解析逻辑
+[transforms.prepare_service_logs]
+type = "remap"
+inputs = ["webone_file_logs"]
+source = '''
+parsed, err = parse_json(.message)
+if err != null {
+  .ts = now()
+  .service = "observability"
+  .node = get_env_var("WEBONE_NODE_NAME") ?? "unknown"
+  .level = "ERROR"
+  .event = "log_parse_failed"
+  .message = "failed to parse json log line"
+  .trace_id = ""
+  .url_hash = ""
+  .normalized_url = ""
+  .domain = ""
+  .error_type = "parse_failed"
+  .attrs = encode_json({
+    "source_file": .file,
+    "raw_message": .message,
+    "parse_error": to_string(err)
+  })
+} else {
+  . = parsed
+  .ts = parse_timestamp!(to_string!(.ts), format: "%+")
+  .service = to_string(.service) ?? "unknown"
+  # node 由采集 Agent 注入，不信任业务日志自行声明的节点来源。
+  .node = get_env_var("WEBONE_NODE_NAME") ?? "unknown"
+  .level = upcase(to_string(.level) ?? "INFO")
+  .event = to_string(.event) ?? "unknown_event"
+  .message = to_string(.message) ?? ""
+  .trace_id = to_string(.trace_id) ?? ""
+  .url_hash = to_string(.url_hash) ?? ""
+  .normalized_url = to_string(.normalized_url) ?? ""
+  .domain = to_string(.domain) ?? ""
+  .error_type = to_string(.error_type) ?? ""
+  .attrs = if exists(.attrs) { encode_json(.attrs) } else { "{}" }
+}
+'''
+
+# sink点，就是写ClickHouse
+[sinks.clickhouse_service_logs]
+type = "clickhouse"
+inputs = ["prepare_service_logs"]
+# 端口
+endpoint = "${WEBONE_CLICKHOUSE_ENDPOINT}"
+# 目标数据库
+database = "${WEBONE_CLICKHOUSE_DATABASE}"
+# 目标表
+table = "service_logs"
+auth.strategy = "basic"
+auth.user = "${WEBONE_CLICKHOUSE_USER}"
+auth.password = "${WEBONE_CLICKHOUSE_PASSWORD}"
+skip_unknown_fields = true
+compression = "gzip"
+buffer.type = "disk"
+buffer.max_size = 1073741824
+buffer.when_full = "block"
+batch.max_events = 500
+batch.timeout_secs = 1
+
+# 只在私网提供实时主机指标 endpoint，供 Dashboard 主动拉取；不写 ClickHouse。
+[sinks.host_metrics_endpoint]
+type = "prometheus_exporter"
+inputs = ["host_metrics", "block_device_metrics"]
+address = "0.0.0.0:9598"
+flush_period_secs = 15
